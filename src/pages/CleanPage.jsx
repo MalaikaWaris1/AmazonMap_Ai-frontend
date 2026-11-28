@@ -779,7 +779,7 @@ export default function CleanPage() {
           to="/dashboard/mapping"
           label="Continue to AI-Based Mapping"
           stepIndex={5}
-          back={{ to: "/import", label: "Back to Shopify Import" }}
+          back={{ to: "/dashboard/import", label: "Back to Shopify Import" }}
         />
       </div>
     </AppShell>
