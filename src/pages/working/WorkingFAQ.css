@@ -1,4 +1,5 @@
 @import './theme.css';
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap');
 
 .wk-faq {
   background: var(--bg-white);
@@ -6,7 +7,7 @@
 }
 
 .wk-faq__heading {
-  font-family: var(--font-display);
+  font-family: 'dancing script';
   font-weight: 600;
   font-size: clamp(1.8rem, 2.8vw, 2.4rem);
   color: var(--ink);
@@ -16,50 +17,68 @@
   line-height: 1.25;
 }
 
-/* Wrapper to hold the vertical line in the center */
 .wk-faq__grid-wrapper {
   position: relative;
   max-width: 1000px;
   margin: 0 auto;
 }
 
-/* The vertical line in the middle */
-.wk-faq__vertical-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  background: linear-gradient(180deg, rgba(99, 91, 255, 0.2) 0%, rgba(150, 191, 72, 0.2) 100%);
-  transform: translateX(-50%);
-  z-index: 1;
-}
-
 .wk-faq__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  column-gap: clamp(60px, 8vw, 120px);
-  row-gap: clamp(40px, 6vw, 60px);
+  column-gap: clamp(48px, 7vw, 96px);
   position: relative;
   z-index: 2;
 }
 
-.wk-faq__item {
+/* Each column has its own continuous line from 1st circle center to 2nd circle center */
+.wk-faq__col {
   position: relative;
-  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(40px, 6vw, 60px);
 }
 
-/* Circular bullet on the vertical line / item */
-.wk-faq__indicator {
+.wk-faq__col-line {
   position: absolute;
-  left: -37px; /* Line ke bilkul sath adjust karne ke liye */
-  top: 4px;
+  left: 9px; /* 20px rail ka exact center */
+  top: 10px; /* Pehle circle ka center (4px padding + 6px half-height) */
+  bottom: calc(100% - 100% + 10px);
+  height: calc(100% - 20px); /* 1st circle center se 2nd circle center tak continuous */
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(99, 91, 255, 0.35) 0%,
+    rgba(150, 191, 72, 0.3) 100%
+  );
+  z-index: 1;
+  pointer-events: none;
+}
+
+.wk-faq__item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+/* Circle sits directly on the vertical line */
+.wk-faq__indicator {
+  position: relative;
+  z-index: 2;
+  margin-top: 4px;
+  margin-left: 4px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: var(--white);
   border: 3px solid var(--ai-purple, #635bff);
   box-shadow: 0 0 0 4px rgba(99, 91, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.wk-faq__content {
+  flex: 1;
 }
 
 .wk-faq__question {
@@ -79,31 +98,17 @@
 }
 
 /* Mobile Responsiveness */
-/* Mobile Responsiveness */
 @media (max-width: 760px) {
-  /* Line ko center se hata kar left side par set kiya gaya hai */
-  .wk-faq__vertical-line {
-    left: 10px;
-    transform: none;
-  }
-  
-  /* Single column layout */
   .wk-faq__grid {
     grid-template-columns: 1fr;
-    row-gap: 36px;
+    gap: clamp(36px, 6vw, 48px);
   }
-  
-  /* Question ke left side par space di hai taake line aur circle adjust ho sakein */
+
+  .wk-faq__col {
+    gap: 36px;
+  }
+
   .wk-faq__item {
-    position: relative;
-    padding-left: 32px;
-  }
-  
-  /* Circle ko left wali vertical line ke bilkul upar fix kar diya gaya hai */
-  .wk-faq__indicator {
-    left: 4px;
-    top: 4px;
-    width: 12px;
-    height: 12px;
+    gap: 14px;
   }
 }

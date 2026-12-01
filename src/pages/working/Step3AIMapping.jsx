@@ -1,6 +1,6 @@
 import React from 'react';
 // Placeholder — replace with a visual of the semantic mapping output.
-import step3Image from '../../assets/img2.jpg';
+import step3Image from '../../assets/i3.png';
 import './Step3AIMapping.css';
 
 export default function Step3AIMapping() {

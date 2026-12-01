@@ -1,8 +1,8 @@
 /* ==================================
-   Benefits Section Settings
+   Benefits Section Settings (Compact)
 ================================== */
 .benefits-section {
-  padding: 100px 20px;
+  padding: 54px 20px;
   position: relative;
   background-size: cover;
   background-position: center;
@@ -21,23 +21,23 @@
   width: 100%;
   height: 100%;
   background: rgba(255, 255, 255, 0.1); 
-  backdrop-filter: blur(3px); /* Bohat thora blur */
+  backdrop-filter: blur(3px);
   z-index: 1;
 }
 
 .benefits-container {
-  max-width: 1200px;
+  max-width: 1180px;
   margin: 0 auto;
   position: relative;
   z-index: 2; 
 }
 
 /* ==================================
-   Header Styling
+   Header Styling (Shopify Theme)
 ================================== */
 .benefits-header {
   text-align: center;
-  margin-bottom: 60px;
+  margin-bottom: 32px;
   max-width: 800px;
   margin-left: auto;
   margin-right: auto;
@@ -45,28 +45,30 @@
 
 .expertise-badge {
   display: inline-block;
-  background-color: #0284c7; 
+  background-color: #96bf48; 
   color: #ffffff;
-  padding: 8px 20px;
+  padding: 6px 18px;
   border-radius: 50px;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 1px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(150, 191, 72, 0.3);
 }
 
 .benefits-header h2 {
-  font-size: 46px;
+  font-size: 36px;
   font-weight: 800;
   color: #0f172a;
-  margin: 0 0 15px 0;
+  margin: 0 0 8px 0;
 }
 
 .benefits-header p {
-  font-size: 18px;
+  font-size: 16px;
   color: #1e293b;
   font-weight: 600;
+  margin: 0;
 }
 
 /* ==================================
@@ -75,7 +77,7 @@
 .benefits-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 25px;
+  gap: 20px;
   align-items: stretch;
 }
 
@@ -84,7 +86,7 @@
 ================================== */
 .benefit-card {
   border-radius: 20px;
-  padding: 40px 30px;
+  padding: 26px 24px;
   text-align: center;
   position: relative;
   display: flex;
@@ -95,24 +97,24 @@
 
 /* Light Glass (Left & Right) - Highly Transparent */
 .light-glass-card {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.2));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.25));
   backdrop-filter: blur(12px); 
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
 }
 
 .light-glass-card:hover {
   transform: translateY(-5px);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.3));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.35));
 }
 
 /* Dark Glass (Center Card) */
 .dark-glass-card {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.9));
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.92));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 153, 0, 0.25);
   color: #ffffff;
   box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
 }
@@ -122,117 +124,134 @@
 }
 
 /* ==================================
-   Card Typography & Elements
+   Card Typography & Original Icons
 ================================== */
 .card-icon { 
-  font-size: 32px; /* Tasveer ke mutabiq chota kiya */
-  margin-bottom: 20px; 
+  width: 50px;
+  height: 50px;
+  margin: 0 auto 14px auto;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shopify-icon {
+  background: rgba(150, 191, 72, 0.16);
+  border: 1px solid rgba(150, 191, 72, 0.45);
+  color: #6f9627;
 }
 
 .sync-icon {
-  filter: hue-rotate(190deg); /* Optional: Agar blue sync icon chahiye */
+  background: rgba(255, 153, 0, 0.14);
+  border: 1px solid rgba(255, 153, 0, 0.45);
+  color: #d97706;
 }
 
 .benefit-card h3 {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
-  margin: 0 0 15px 0;
+  margin: 0 0 10px 0;
   color: #0f172a;
 }
 
 .dark-glass-card h3 { color: #ffffff; }
 
 .benefit-card p {
-  font-size: 14px;
+  font-size: 13.5px;
   color: #475569;
-  line-height: 1.6;
+  line-height: 1.5;
   font-weight: 500;
+  margin: 0;
 }
 
 .dark-glass-card p { color: #cbd5e1; }
 
-/* AI Brain Icon with Circle (Center Card) */
+/* AI Shield Icon with Amazon Orange Circle (Center Card) */
 .ai-brain-container {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 20px auto;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px auto;
   display: flex;
   justify-content: center;
   align-items: center;
-  border: 1px solid rgba(56, 189, 248, 0.5); /* Cyan border */
+  border: 1px solid rgba(255, 153, 0, 0.55);
   border-radius: 50%;
-  background: rgba(56, 189, 248, 0.1); /* Halka blue glow andar */
+  background: rgba(255, 153, 0, 0.14);
+  box-shadow: 0 0 16px rgba(255, 153, 0, 0.22);
 }
 
-.ai-brain { font-size: 32px; filter: drop-shadow(0 0 8px rgba(255, 105, 180, 0.6)); }
+.ai-brain {
+  color: #FF9900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 /* ==================================
    Bottom Sections (Stats & Lists)
 ================================== */
-.stat-value {
-  font-size: 55px;
-  font-weight: 800;
-  color: #f97316; /* Orange color */
-  line-height: 1;
-  text-shadow: 0 2px 10px rgba(249, 115, 22, 0.2);
+.card-bottom {
+  margin-top: 18px;
 }
 
-.stat-value .plus, .stat-value .percent { font-size: 45px; }
+.stat-value {
+  font-size: 44px;
+  font-weight: 800;
+  color: #FF9900;
+  line-height: 1;
+  text-shadow: 0 2px 10px rgba(255, 153, 0, 0.2);
+}
+
+.stat-value .plus, .stat-value .percent { font-size: 36px; }
 
 .stat-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: #334155;
   text-transform: uppercase;
   letter-spacing: 1px;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 
 /* Center Card Checkmarks Box */
 .benefit-list {
   list-style: none;
-  padding: 0; margin: 0;
+  margin: 16px 0 0 0;
   text-align: left;
-  margin-top: 25px;
-  background: rgba(255, 255, 255, 0.08); /* Transparent Gray Box */
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 12px;
-  padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .benefit-list li {
   font-size: 13px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   color: #f1f5f9;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   font-weight: 500;
 }
 
 .benefit-list li:last-child { margin-bottom: 0; }
-.check { font-size: 14px; }
+.check { color: #96bf48; flex-shrink: 0; }
 
-/* ==================================
-   Responsive Design
-================================== */
 /* ==================================
    Responsive Design for Benefits Section
 ================================== */
-
-/* Tablets & Medium Screens (992px aur us se chotay) */
 @media (max-width: 992px) {
   .benefits-grid { 
-    grid-template-columns: repeat(3, 1fr); /* Tablet par 2 items per row */
-    gap: 20px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
     max-width: 100%; 
   }
 }
 
-/* Mobile Screens (768px aur us se chotay) */
 @media (max-width: 768px) {
   .benefits-section { 
-    padding: 60px 15px; 
+    padding: 44px 15px; 
   }
   
   .benefits-header h2 { 
@@ -240,7 +259,7 @@
   }
 
   .benefits-grid {
-    grid-template-columns: repeat(2, 1fr); /* Mobile par bhi strictly 2 items per row */
+    grid-template-columns: repeat(2, 1fr);
     gap: 15px;
   }
 
@@ -250,7 +269,7 @@
   }
 
   .stat-value { 
-    font-size: 36px; 
+    font-size: 34px; 
   }
 
   .benefit-card h3 {
@@ -262,15 +281,14 @@
   }
 }
 
-/* Extra Small Mobile Screens (480px aur us se chotay) */
 @media (max-width: 480px) {
   .benefits-grid {
-    grid-template-columns: repeat(1, 1fr); /* Bohat choti screen par bhi 2 columns barkarar rahenge */
+    grid-template-columns: repeat(1, 1fr);
     gap: 10px;
   }
 
   .benefit-card {
-    padding: 15px 10px;
+    padding: 16px 12px;
   }
 
   .stat-value { 

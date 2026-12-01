@@ -1,5 +1,5 @@
 .integrations-section {
-  padding: 100px 20px;
+  padding: 56px 20px;
   background-color: #e7f4ce;
   font-family: 'Inter', sans-serif;
   color: #111827;
@@ -13,28 +13,29 @@
 
 .integrations-header {
   text-align: center;
-  max-width: 700px;
-  margin: 0 auto 50px auto;
+  max-width: 680px;
+  margin: 0 auto 28px auto;
 }
 
 .integrations-badge {
   display: inline-block;
-  background-color: rgba(99, 91, 255, 0.1);
-  color: #635bff;
-  padding: 6px 16px;
+  background-color: rgba(255, 153, 0, 0.15);
+  color: #b36b00;
+  border: 1px solid rgba(255, 153, 0, 0.3);
+  padding: 5px 15px;
   border-radius: 50px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 1px;
-  margin-bottom: 15px;
+  margin-bottom: 10px;
   text-transform: uppercase;
 }
 
 .integrations-header h2 {
-  font-size: 38px;
+  font-size: 34px;
   font-weight: 800;
   color: #111827;
-  margin-bottom: 15px;
+  margin: 0 0 10px 0;
 }
 
 .integrations-header h2 span {
@@ -42,9 +43,10 @@
 }
 
 .integrations-header p {
-  font-size: 16px;
+  font-size: 15px;
   color: #4b5563;
-  line-height: 1.6;
+  line-height: 1.55;
+  margin: 0;
 }
 
 /* ==================================
@@ -53,14 +55,14 @@
 .pill-tabs-wrapper {
   display: flex;
   justify-content: center;
-  margin-bottom: 40px;
+  margin-bottom: 24px;
 }
 
 .pill-tabs-container {
   position: relative;
   display: flex;
   background: #e5e7eb;
-  padding: 6px;
+  padding: 5px;
   border-radius: 50px;
   width: 100%;
   max-width: 600px;
@@ -71,14 +73,17 @@
   flex: 1;
   background: transparent;
   border: none;
-  padding: 12px 20px;
+  padding: 10px 16px;
   font-size: 14px;
   font-weight: 700;
   color: #4b5563;
   cursor: pointer;
   z-index: 2;
   transition: color 0.3s ease;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   white-space: nowrap;
 }
 
@@ -86,12 +91,24 @@
   color: #111827;
 }
 
+.pill-brand-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.pill-ai-icon {
+  color: #FF9900;
+  flex-shrink: 0;
+}
+
 .active-pill-indicator {
   position: absolute;
-  top: 6px;
-  left: 6px;
-  width: calc(33.333% - 4px);
-  height: calc(100% - 12px);
+  top: 5px;
+  left: 5px;
+  width: calc(33.333% - 3.33px);
+  height: calc(100% - 10px);
   background: #ffffff;
   border-radius: 50px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
@@ -104,44 +121,44 @@
 ================================== */
 .integration-display-card {
   display: grid;
-  grid-template-columns: 1fr 360px;
-  gap: 40px;
+  grid-template-columns: 1fr 350px;
+  gap: 32px;
   align-items: center;
   background: #ffffff;
-  padding: 50px;
-  border-radius: 24px;
+  padding: 32px 36px;
+  border-radius: 22px;
   border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 16px 35px rgba(0, 0, 0, 0.03);
 }
 
 .flow-tag {
   display: inline-block;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
-  margin-bottom: 15px;
+  margin-bottom: 10px;
   padding: 4px 12px;
   border-radius: 50px;
   background: #f3f4f6;
 }
 
-.shopify-text { color: #638525; background: rgba(150, 191, 72, 0.15); }
-.ai-text { color: #0284c7; background: rgba(56, 189, 248, 0.15); }
-.amazon-text { color: #b36b00; background: rgba(255, 153, 0, 0.15); }
+.shopify-text { color: #638525; background: rgba(150, 191, 72, 0.16); }
+.ai-text { color: #232F3E; background: rgba(35, 47, 62, 0.09); }
+.amazon-text { color: #b36b00; background: rgba(255, 153, 0, 0.16); }
 
 .display-content h3 {
-  font-size: 28px;
+  font-size: 25px;
   font-weight: 800;
   color: #111827;
-  margin-bottom: 15px;
+  margin: 0 0 10px 0;
 }
 
 .display-content p {
-  font-size: 15px;
+  font-size: 14.5px;
   color: #4b5563;
-  line-height: 1.6;
-  margin-bottom: 25px;
+  line-height: 1.55;
+  margin: 0 0 18px 0;
 }
 
 .flow-checks {
@@ -150,19 +167,27 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 .flow-checks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   font-weight: 600;
   color: #374151;
 }
 
+.check-icon-svg {
+  color: #65a30d;
+  flex-shrink: 0;
+}
+
 /* Visual Box for Images */
 .display-visual {
-  height: 230px;
-  border-radius: 18px;
+  height: 205px;
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -170,14 +195,14 @@
   position: relative;
   overflow: hidden;
   background: #f8fafc;
-  border: 2px dashed #cbd5e1;
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .visual-preview-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 18px;
+  border-radius: 16px;
 }
 
 .image-placeholder-box {
@@ -193,14 +218,14 @@
 
 .live-status-badge {
   position: absolute;
-  bottom: 15px;
+  bottom: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 12px;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.9);
-  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 5px 13px;
   border-radius: 50px;
   color: #111827;
   box-shadow: 0 4px 10px rgba(0,0,0,0.1);
@@ -221,35 +246,31 @@
   100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
 }
 
-/* Responsive */
 /* ==================================
    Responsive Design for All Screen Sizes
 ================================== */
-
-/* Tablets & Medium Screens (992px aur us se chotay) */
 @media (max-width: 992px) {
   .integration-display-card {
     grid-template-columns: 1fr;
-    padding: 35px;
-    gap: 30px;
+    padding: 28px;
+    gap: 24px;
   }
   .display-visual {
-    height: 210px;
+    height: 195px;
   }
 }
 
-/* Mobile Screens (768px aur us se chotay) */
 @media (max-width: 768px) {
   .integrations-section { 
-    padding: 60px 15px; 
+    padding: 44px 15px; 
   }
   
   .integrations-header {
-    margin-bottom: 35px;
+    margin-bottom: 24px;
   }
 
   .integrations-header h2 { 
-    font-size: 28px; 
+    font-size: 26px; 
   }
 
   .integrations-header p {
@@ -262,21 +283,27 @@
 
   .pill-btn { 
     font-size: 12px; 
-    padding: 10px 8px; 
+    padding: 9px 8px; 
+    gap: 5px;
+  }
+
+  .pill-brand-icon {
+    width: 15px;
+    height: 15px;
   }
 
   .integration-display-card {
-    padding: 25px 20px;
-    border-radius: 20px;
+    padding: 22px 18px;
+    border-radius: 18px;
   }
 
   .display-content h3 { 
-    font-size: 22px; 
+    font-size: 21px; 
   }
 
   .display-content p {
-    font-size: 14px;
-    margin-bottom: 20px;
+    font-size: 13.5px;
+    margin-bottom: 16px;
   }
 
   .flow-checks li {
@@ -284,14 +311,13 @@
   }
 
   .display-visual {
-    height: 170px;
+    height: 165px;
   }
 }
 
-/* Small Mobiles & Extra Small Screens (480px aur us se chotay) */
 @media (max-width: 480px) {
   .integrations-section {
-    padding: 40px 10px;
+    padding: 36px 10px;
   }
 
   .integrations-header h2 {
@@ -301,7 +327,7 @@
   .integrations-badge {
     font-size: 10px;
     padding: 4px 12px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   .pill-tabs-container {
@@ -310,17 +336,23 @@
 
   .pill-btn {
     font-size: 10px;
-    padding: 8px 4px;
+    padding: 7px 4px;
     font-weight: 600;
+    gap: 4px;
+  }
+
+  .pill-brand-icon {
+    width: 13px;
+    height: 13px;
   }
 
   .integration-display-card {
-    padding: 20px 15px;
+    padding: 18px 14px;
   }
 
   .display-content h3 {
     font-size: 18px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
 
   .display-content p, .flow-checks li {

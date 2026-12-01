@@ -2,13 +2,12 @@
 
 .wk-step--shopify {
   background: var(--bg-green-soft, #f4f8ed);
+  padding-top: 44px;
+  padding-bottom: 44px;
   position: relative;
-  overflow: hidden; 
+  overflow: hidden;
 }
 
-/* =========================================
-   Image Background Blob (Exact Sellbrite Style)
-========================================= */
 /* =========================================
    Sellbrite Style Solid Abstract Blobs
 ========================================= */
@@ -36,6 +35,7 @@
   pointer-events: none;
   transform: rotate(-5deg);
 }
+
 /* Ensure container text and images stay above the blob */
 .wk-step--shopify .wk-container {
   position: relative;
@@ -50,14 +50,15 @@
     opacity: 0.5; /* Mobile par text ke peeche thora halka rakha hai */
   }
 }
+
 /* =========================================
    Heading Underline (Baaki code same hai)
 ========================================= */
 .wk-step--shopify .wk-step__title {
   position: relative;
   display: inline-block;
-  padding-bottom: 12px;
-  margin-bottom: 1.2rem;
+  padding-bottom: 10px;
+  margin-bottom: 1rem;
 }
 
 .wk-step--shopify .wk-step__title::after {
@@ -93,30 +94,43 @@
 }
 
 /* =========================================
-   Perfect Natural Image Scaling 
+   Larger Image + Tighter Top/Bottom Space
 ========================================= */
 .wk-step--shopify .wk-step__image-frame {
   background: linear-gradient(160deg, #eef6e3 0%, #dcecc6 100%);
-  padding: 24px; 
+  padding: 12px;
   border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
-  height: auto; 
+  height: auto;
+  width: 100%;
+  box-sizing: border-box;
 }
 
+.wk-step--shopify .wk-step__image-frame img,
 .wk-step--shopify .wk-image-frame img {
   display: block;
   width: 100%;
-  height: auto; 
-  border-radius: 8px; 
-  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+  max-width: 100%;
+  height: 75%;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
 }
 
 /* =========================================
    Mobile Splitting & Blob Adjustments
 ========================================= */
 @media (max-width: 900px) {
+  .wk-step--shopify {
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+
+  .wk-step--shopify .wk-step__image-frame {
+    padding: 8px;
+  }
+
   .wk-texture-blob {
     max-width: 250px;
     height: 60%;
@@ -128,11 +142,16 @@
   .wk-step--shopify .wk-mobile-split {
     display: flex;
     flex-direction: column;
-    gap: 50px; 
+    gap: 28px;
   }
 }
 
 @media (max-width: 480px) {
+  .wk-step--shopify {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+
   .wk-texture-blob {
     max-width: 150px;
     height: 50%;
@@ -141,7 +160,7 @@
   }
   
   .wk-step--shopify .wk-mobile-split {
-    gap: 40px; 
+    gap: 24px;
   }
   
   .wk-step--shopify .wk-step__title {

@@ -1,3 +1,6 @@
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
 /* ==================================
    Footer Layout & Theme (Light Amazon Dark Theme)
 ================================== */
@@ -8,7 +11,6 @@
   font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
   padding-top: 50px; 
   margin-top: 180px;
- 
 }
 
 /* Floating CTA Card Wrapper */
@@ -197,18 +199,25 @@
 
 .footer-col ul li {
   margin-bottom: 10px; 
- 
 }
 
-.footer-col ul li a {
-   color: #111720;
+.footer-col ul li a,
+.footer-col ul li .footer-link-btn {
+  color: #111720;
   text-decoration: none;
   font-size: 14px;
+  font-family: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
   transition: color 0.2s ease, padding-left 0.2s ease;
   display: inline-block;
 }
 
-.footer-col ul li a:hover {
+.footer-col ul li a:hover,
+.footer-col ul li .footer-link-btn:hover {
   color: #96bf48;
   padding-left: 5px;
 }
@@ -240,17 +249,178 @@
   gap: 20px;
 }
 
-
-
 .subfooter-links a:hover {
   color: #fff;
 }
 
 /* ==================================
-   Responsive Design for Footer
+   Split-Card Legal & About Modal Popup
 ================================== */
+.legal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: modalBackdropFade 0.22s ease-out;
+}
+
+@keyframes modalBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.legal-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 920px;
+  max-height: 85vh;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.36);
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  overflow: hidden;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  animation: modalCardRise 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.legal-modal-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 10;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.legal-modal-close:hover {
+  background: #232F3E;
+  color: #ffffff;
+  transform: rotate(90deg);
+}
+
+/* Left Curved Panel (Mirrors Reference Curve + Services Script Font) */
+.legal-modal-left {
+  background: linear-gradient(165deg, #faf6ef 0%, #f3f8ea 100%);
+  border-top-right-radius: 95px 50%;
+  border-bottom-right-radius: 95px 50%;
+  padding: 44px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  border-right: 1px solid rgba(150, 191, 72, 0.2);
+}
+
+.legal-modal-eyebrow {
+  display: inline-block;
+  width: fit-content;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: #232F3E;
+  background: rgba(150, 191, 72, 0.18);
+  border: 1px solid rgba(150, 191, 72, 0.42);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.legal-modal-title {
+  font-family: 'Dancing Script', cursive;
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 1.06;
+  color: #111827;
+  margin: 2px 0;
+  letter-spacing: 0px;
+}
+
+.legal-modal-title span {
+  display: block;
+  background: linear-gradient(135deg, #96bf48 0%, #FF9900 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.legal-modal-left-desc {
+  font-size: 13.5px;
+  color: #4b5563;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.legal-modal-seal {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-size: 12px;
+  font-weight: 700;
+  color: #232F3E;
+}
+
+.legal-modal-seal svg {
+  color: #7ca332;
+}
+
+/* Right Scrollable Content Panel */
+.legal-modal-right {
+  padding: 48px 46px 38px 34px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.legal-modal-block h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 6px 0;
+  letter-spacing: -0.2px;
+}
+
+.legal-modal-block p {
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.65;
+  margin: 0;
+}
+
 /* ==================================
-   Responsive Design for Footer (Keeps Image on Right)
+   Responsive Design for Footer
 ================================== */
 @media (max-width: 992px) {
   /* Tablet Screens */
@@ -325,23 +495,17 @@
     border-bottom-left-radius: 100%; 
   }
 
-  /* ==================================
-     Footer Links Mobile Layout FIX
-  ================================== */
+  /* Footer Links Mobile Layout FIX */
   .footer-container {
     display: grid;
     grid-template-columns: 1fr 1fr; /* 2 Columns ka structure */
     gap: 30px 15px; /* Upar-neechay 30px gap, side par 15px gap */
   }
 
-  /* 1. Logo aur Text wala column poori 1 row (full width) lega */
   .brand-col {
     grid-column: 1 / -1; 
   }
 
-  /* (Navigation aur Features automatically 2 columns mein share ho jayenge) */
-
-  /* 2. Aakhri Legal & Trust wala column aakhir mein poori 1 row lega */
   .footer-col:last-child {
     grid-column: 1 / -1;
   }
@@ -350,6 +514,84 @@
     flex-direction: column;
     gap: 12px;
     text-align: center;
+  }
+
+  /* Responsive Split Modal for Tablets & Mobile */
+  .legal-modal-backdrop {
+    padding: 14px;
+  }
+
+  .legal-modal-card {
+    grid-template-columns: 1fr;
+    max-height: 90vh;
+    border-radius: 20px;
+  }
+
+  .legal-modal-left {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 36px;
+    border-bottom-left-radius: 36px;
+    border-right: none;
+    border-bottom: 1px solid rgba(150, 191, 72, 0.22);
+    padding: 26px 48px 22px 22px;
+    gap: 8px;
+  }
+
+  .legal-modal-title {
+    font-size: 40px;
+  }
+
+  .legal-modal-title span {
+    display: inline;
+  }
+
+  .legal-modal-left-desc {
+    font-size: 12.5px;
+  }
+
+  .legal-modal-right {
+    padding: 22px 22px 26px 22px;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .legal-modal-backdrop {
+    padding: 10px;
+  }
+
+  .legal-modal-card {
+    border-radius: 18px;
+  }
+
+  .legal-modal-close {
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .legal-modal-left {
+    padding: 20px 44px 18px 18px;
+    border-bottom-right-radius: 28px;
+    border-bottom-left-radius: 28px;
+  }
+
+  .legal-modal-title {
+    font-size: 34px;
+  }
+
+  .legal-modal-right {
+    padding: 18px 18px 22px 18px;
+    gap: 14px;
+  }
+
+  .legal-modal-block h3 {
+    font-size: 14.5px;
+  }
+
+  .legal-modal-block p {
+    font-size: 13px;
   }
 }
 

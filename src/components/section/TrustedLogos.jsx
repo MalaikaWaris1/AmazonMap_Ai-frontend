@@ -1,49 +1,71 @@
 import React from 'react';
+import shopifyIcon from '../../assets/shopify-logo.png';
+import amazonIcon from '../../assets/amazon-logo.png';
 import './TrustedLogos.css';
 
-const TrustedLogos = () => {
-  // Logos array ko 2 dafa map karenge taake infinite scroll seamless chalay
-  const logos = [
-    { name: "Shopify Partners", icon: "🛍️", hoverColor: "#96bf48" },
-    { name: "Amazon Selling Partner", icon: "📦", hoverColor: "#FF9900" },
-    { name: "AWS Cloud", icon: "☁️", hoverColor: "#FF9900" },
-    { name: "Vertex AI", icon: "🧠", hoverColor: "#4285F4" }, // Google Cloud skill boost context
-    { name: "Stripe", icon: "💳", hoverColor: "#635BFF" },
-    { name: "Enterprise Ready", icon: "🏢", hoverColor: "#96bf48" }
-  ];
+const TOP_ROW_ITEMS = [
+  { name: 'Shopify Catalog Sync', icon: shopifyIcon, brand: 'shopify' },
+  { name: 'Amazon SP-API Mapping', icon: amazonIcon, brand: 'amazon' },
+  { name: 'Rule-Based Transformation', icon: shopifyIcon, brand: 'shopify' },
+  { name: 'Amazon Schema Validation', icon: amazonIcon, brand: 'amazon' },
+  { name: 'Seller Review & Sign-Off', icon: shopifyIcon, brand: 'shopify' },
+  { name: 'Direct Amazon Publishing', icon: amazonIcon, brand: 'amazon' },
+];
 
+const BOTTOM_ROW_ITEMS = [
+  { name: 'Amazon Seller Central', icon: amazonIcon, brand: 'amazon' },
+  { name: 'Shopify Product Feeds', icon: shopifyIcon, brand: 'shopify' },
+  { name: 'Automated Attribute Normalization', icon: amazonIcon, brand: 'amazon' },
+  { name: 'Zero-Error Listing Compliance', icon: shopifyIcon, brand: 'shopify' },
+  { name: 'Real-Time Import Products', icon: amazonIcon, brand: 'amazon' },
+  { name: 'Explainable AI Catalog Engine', icon: shopifyIcon, brand: 'shopify' },
+];
+
+const TrustedLogos = () => {
   return (
-    <section className="trusted-section">
-      <div className="trusted-container">
-        <p className="trusted-heading">POWERING CATALOG TRANSFORMATION ACROSS TOP PLATFORMS</p>
-        
-        <div className="slider-wrapper">
-          {/* Left and Right Fade overlays for premium look */}
-          <div className="fade-left"></div>
-          <div className="fade-right"></div>
-          
-          <div className="logos-track">
-            {/* Original Set */}
-            {logos.map((logo, index) => (
-              <div 
-                key={`org-${index}`} 
-                className="logo-item"
-                style={{"--hover-color": logo.hoverColor}}
+    <section className="trusted-section" aria-label="Shopify and Amazon Workflow Highlights">
+      <div className="slider-wrapper">
+        {/* Soft Left & Right Edge Fades */}
+        <div className="fade-left"></div>
+        <div className="fade-right"></div>
+
+        {/* ROW 1: Primary Crisp Marquee (Scrolls Left) */}
+        <div className="marquee-row marquee-row--primary">
+          <div className="logos-track track-left">
+            {[...TOP_ROW_ITEMS, ...TOP_ROW_ITEMS].map((item, index) => (
+              <div
+                key={`top-${index}`}
+                className={`logo-item is-${item.brand}`}
               >
-                <span className="logo-emoji">{logo.icon}</span>
-                <span className="logo-text">{logo.name}</span>
+                <img
+                  src={item.icon}
+                  alt=""
+                  aria-hidden="true"
+                  className="brand-icon"
+                />
+                <span className="logo-text">{item.name}</span>
+                <span className="ticker-diamond" aria-hidden="true"></span>
               </div>
             ))}
-            
-            {/* Duplicated Set for Seamless Infinite Scroll */}
-            {logos.map((logo, index) => (
-              <div 
-                key={`dup-${index}`} 
-                className="logo-item"
-                style={{"--hover-color": logo.hoverColor}}
+          </div>
+        </div>
+
+        {/* ROW 2: Subtle Secondary Marquee (Scrolls Right) */}
+        <div className="marquee-row marquee-row--secondary">
+          <div className="logos-track track-right">
+            {[...BOTTOM_ROW_ITEMS, ...BOTTOM_ROW_ITEMS].map((item, index) => (
+              <div
+                key={`bot-${index}`}
+                className={`logo-item is-${item.brand}`}
               >
-                <span className="logo-emoji">{logo.icon}</span>
-                <span className="logo-text">{logo.name}</span>
+                <img
+                  src={item.icon}
+                  alt=""
+                  aria-hidden="true"
+                  className="brand-icon brand-icon--muted"
+                />
+                <span className="logo-text logo-text--muted">{item.name}</span>
+                <span className="ticker-diamond ticker-diamond--green" aria-hidden="true"></span>
               </div>
             ))}
           </div>

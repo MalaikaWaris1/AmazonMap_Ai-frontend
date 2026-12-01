@@ -1,6 +1,6 @@
 import React from 'react';
 // Placeholder — replace with a screenshot of the publish / error-repair queue.
-import step6Image from '../../assets/img2.jpg';
+import step6Image from '../../assets/i6.png';
 import './Step6AmazonPublish.css';
 
 export default function Step6AmazonPublish() {

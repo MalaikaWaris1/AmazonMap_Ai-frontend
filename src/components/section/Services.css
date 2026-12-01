@@ -1,0 +1,301 @@
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+/* ==================================
+   Services Section (Compact Padding & Zero Margin)
+================================== */
+.services-section {
+  position: relative;
+  padding: 46px 20px;
+  margin: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  color: #111827;
+  overflow: hidden;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  scroll-margin-top: 72px; /* Fixed header ke neeche perfect scroll alignment */
+}
+
+.services-glow {
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  filter: blur(120px);
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.services-glow--green {
+  background-color: #96bf48;
+  top: -80px;
+  left: -90px;
+}
+
+.services-glow--orange {
+  background-color: #FF9900;
+  bottom: -80px;
+  right: -90px;
+}
+
+.services-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+/* ==================================
+   Header & Large Dancing Script Heading
+================================== */
+.services-header {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto 28px auto;
+}
+
+.services-eyebrow {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #232F3E;
+  background: rgba(150, 191, 72, 0.16);
+  border: 1px solid rgba(150, 191, 72, 0.4);
+  padding: 5px 14px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.services-script-title {
+  font-family: 'Dancing Script', cursive;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.08;
+  color: #111827;
+  margin: 0 0 8px 0;
+  letter-spacing: 0px;
+}
+
+.services-script-title span {
+  background: linear-gradient(135deg, #96bf48 0%, #FF9900 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.services-subtitle {
+  font-size: 14.5px;
+  color: #4b5563;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ==================================
+   Premium 3-Column Service Cards Grid
+================================== */
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.service-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 18px;
+  padding: 22px 22px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.03);
+  transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.service-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3.5px;
+  width: 0;
+  transition: width 0.35s ease;
+}
+
+.service-card.is-shopify::before {
+  background-color: #96bf48;
+}
+
+.service-card.is-amazon::before {
+  background-color: #FF9900;
+}
+
+.service-card:hover::before {
+  width: 100%;
+}
+
+.service-card:hover {
+  transform: translateY(-5px);
+}
+
+.service-card.is-shopify:hover {
+  border-color: rgba(150, 191, 72, 0.45);
+  box-shadow: 0 18px 36px -12px rgba(150, 191, 72, 0.2);
+}
+
+.service-card.is-amazon:hover {
+  border-color: rgba(255, 153, 0, 0.45);
+  box-shadow: 0 18px 36px -12px rgba(255, 153, 0, 0.2);
+}
+
+/* Card Top Row */
+.service-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.service-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease;
+}
+
+.service-card:hover .service-icon-box {
+  transform: scale(1.06);
+}
+
+.service-icon-box.is-shopify {
+  background: rgba(150, 191, 72, 0.14);
+  border: 1px solid rgba(150, 191, 72, 0.35);
+  color: #6f9627;
+}
+
+.service-icon-box.is-amazon {
+  background: rgba(255, 153, 0, 0.13);
+  border: 1px solid rgba(255, 153, 0, 0.35);
+  color: #d97706;
+}
+
+.service-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.service-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.service-tag.is-shopify {
+  background: #f4faeb;
+  color: #5b7c1e;
+}
+
+.service-tag.is-amazon {
+  background: #fff8eb;
+  color: #b45309;
+}
+
+.service-step {
+  font-size: 12px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+/* Card Body */
+.service-card-body h3 {
+  font-size: 17.5px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 6px 0;
+  letter-spacing: -0.2px;
+}
+
+.service-card-body p {
+  font-size: 13.5px;
+  color: #64748b;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Card Footer CTA */
+.service-card-footer {
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.service-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #232F3E;
+  transition: color 0.2s ease, gap 0.2s ease;
+}
+
+.service-card.is-shopify:hover .service-cta {
+  color: #79a32e;
+  gap: 7px;
+}
+
+.service-card.is-amazon:hover .service-cta {
+  color: #e68a00;
+  gap: 7px;
+}
+
+/* ==================================
+   Responsive Design
+================================== */
+@media (max-width: 992px) {
+  .services-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .services-script-title {
+    font-size: 48px;
+  }
+}
+
+@media (max-width: 640px) {
+  .services-section {
+    padding: 36px 15px;
+  }
+
+  .services-header {
+    margin-bottom: 22px;
+  }
+
+  .services-script-title {
+    font-size: 42px;
+  }
+
+  .services-subtitle {
+    font-size: 13.5px;
+  }
+
+  .services-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .service-card {
+    padding: 18px;
+  }
+}

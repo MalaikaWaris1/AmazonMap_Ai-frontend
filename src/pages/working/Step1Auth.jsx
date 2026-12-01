@@ -1,6 +1,6 @@
 import React from 'react';
 // Placeholder — replace with a screenshot of the login / account screen.
-import step1Image from '../../assets/img2.jpg';
+import step1Image from '../../assets/i0.png';
 import './Step1Auth.css';
 
 export default function Step1Auth() {

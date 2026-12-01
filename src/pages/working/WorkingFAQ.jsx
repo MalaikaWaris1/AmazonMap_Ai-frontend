@@ -25,6 +25,9 @@ const FAQ_ITEMS = [
 ];
 
 export default function WorkingFAQ() {
+  const leftColumnItems = FAQ_ITEMS.filter((_, idx) => idx % 2 === 0);
+  const rightColumnItems = FAQ_ITEMS.filter((_, idx) => idx % 2 === 1);
+
   return (
     <section className="wk-section wk-faq">
       <div className="wk-container">
@@ -32,21 +35,35 @@ export default function WorkingFAQ() {
           Still not sure? Read some frequently asked questions.
         </h2>
 
-        {/* Center vertical line container */}
         <div className="wk-faq__grid-wrapper">
-          <div className="wk-faq__vertical-line"></div>
-
           <div className="wk-faq__grid">
-            {FAQ_ITEMS.map((item, index) => (
-              <div className="wk-faq__item" key={index}>
-                {/* Question ke sath circle indicator */}
-                <div className="wk-faq__indicator"></div>
-                <div className="wk-faq__content">
-                  <p className="wk-faq__question">{item.question}</p>
-                  <p className="wk-faq__answer">{item.answer}</p>
+            {/* Left Column: Single continuous line passing through both circles */}
+            <div className="wk-faq__col">
+              <div className="wk-faq__col-line" aria-hidden="true"></div>
+              {leftColumnItems.map((item, index) => (
+                <div className="wk-faq__item" key={`left-${index}`}>
+                  <div className="wk-faq__indicator" aria-hidden="true"></div>
+                  <div className="wk-faq__content">
+                    <p className="wk-faq__question">{item.question}</p>
+                    <p className="wk-faq__answer">{item.answer}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+
+            {/* Right Column: Single continuous line passing through both circles */}
+            <div className="wk-faq__col">
+              <div className="wk-faq__col-line" aria-hidden="true"></div>
+              {rightColumnItems.map((item, index) => (
+                <div className="wk-faq__item" key={`right-${index}`}>
+                  <div className="wk-faq__indicator" aria-hidden="true"></div>
+                  <div className="wk-faq__content">
+                    <p className="wk-faq__question">{item.question}</p>
+                    <p className="wk-faq__answer">{item.answer}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

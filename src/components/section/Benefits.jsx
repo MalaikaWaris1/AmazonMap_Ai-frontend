@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Clock, ShieldCheck, CheckCircle2, RefreshCw } from 'lucide-react';
 import './Benefits.css';
 
 // Yahan apni background image import karein
@@ -81,7 +82,9 @@ const Benefits = () => {
           {/* Card 1: Time Saved */}
           <div className="benefit-card light-glass-card">
             <div className="card-top">
-              <div className="card-icon">⏱️</div>
+              <div className="card-icon shopify-icon">
+                <Clock size={24} strokeWidth={2.2} />
+              </div>
               <h3>Save 50+ Hours a Week</h3>
               <p>Automated listing creation, order processing, and analysis. Stop manual data entry.</p>
             </div>
@@ -98,23 +101,27 @@ const Benefits = () => {
           <div className="benefit-card dark-glass-card">
             <div className="card-top">
               <div className="ai-brain-container">
-                <div className="ai-brain">🧠</div>
+                <div className="ai-brain">
+                  <ShieldCheck size={26} strokeWidth={2.2} />
+                </div>
               </div>
               <h3>Zero Schema Errors</h3>
               <p>Perfect structured data results in increased listing visibility and successful uploads.</p>
             </div>
             
             <ul className="benefit-list">
-               <li><span className="check">✅</span> Prevent rejected listings</li>
-               <li><span className="check">✅</span> Strict Amazon compliance</li>
-               <li><span className="check">✅</span> Auto attribute mapping</li>
+              <li><CheckCircle2 size={15} className="check" strokeWidth={2.3} /> Prevent rejected listings</li>
+              <li><CheckCircle2 size={15} className="check" strokeWidth={2.3} /> Strict Amazon compliance</li>
+              <li><CheckCircle2 size={15} className="check" strokeWidth={2.3} /> Auto attribute mapping</li>
             </ul>
           </div>
 
           {/* Card 3: Real-Time Sync */}
           <div className="benefit-card light-glass-card">
             <div className="card-top">
-              <div className="card-icon sync-icon">🔄</div>
+              <div className="card-icon sync-icon">
+                <RefreshCw size={24} strokeWidth={2.2} />
+              </div>
               <h3>Real-Time Syncing</h3>
               <p>Synchronized data flow between Shopify and Amazon ensures you never oversell.</p>
             </div>

@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 @import './theme.css';
 
 .wk-hero {
@@ -12,13 +13,13 @@
   
   /* Wave ke liye neechay extra space rakhi hai taake content wave par na aaye */
   padding-bottom: 180px; 
-  overflow: hidden; /* Extra space ko bahar nikalne se rokne ke liye */
+  overflow: visible;
 }
 
 /* Content ko wave ke upar rakhne ke liye z index */
 .wk-hero-content {
   position: relative;
-  z-index: 2;
+  z-index: 3;
 }
 
 /* =========================================
@@ -31,6 +32,7 @@
   width: 100%;
   line-height: 0;
   z-index: 1;
+  pointer-events: none;
 }
 
 .hero-wave svg {
@@ -42,28 +44,19 @@
 /* =========================================
    Text & Button Styling
 ========================================= */
-/* .wk-centered-eyebrow {
-  text-align: start;
-  font-family: var(--font-display, sans-serif);
-  font-weight: 800;
-  font-size: clamp(1rem, 2vw, 1.2rem);
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  margin-top: 70px;
-  margin-bottom: 30px;
-  background: linear-gradient(135deg, #635bff 0%, #FF9900 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  color: transparent;
-} */
-
 .wk-hero__grid {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
   gap: clamp(32px, 6vw, 64px);
   align-items: center;
-   margin-top: 150px;
+  margin-top: 150px;
+  transition: all 0.35s ease;
+}
+
+/* Theater Mode: Text hides and video takes wide full-container screen */
+.wk-hero__grid.is-theater-mode {
+  grid-template-columns: 1fr;
+  margin-top: 50px;
 }
 
 .wk-hero__copy {
@@ -71,17 +64,24 @@
 }
 
 .wk-hero__headline {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: clamp(2.1rem, 3.6vw, 3.1rem);
-  line-height: 1.14;
-  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', var(--font-display), sans-serif;
+  font-weight: 800;
+  font-size: clamp(2.25rem, 3.8vw, 3.25rem);
+  line-height: 1.13;
+  color: var(--ink, #111827);
   margin: 0 0 0.55em;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
+}
+
+.wk-hero__headline span {
+  background: linear-gradient(135deg, #96bf48 0%, #FF9900 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .wk-hero__sub {
-  font-size: 1.08rem;
+  font-size: 1.06rem;
+  line-height: 1.65;
   max-width: 54ch;
 }
 
@@ -97,18 +97,19 @@
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.98rem;
-  color: var(--white);
+  color: var(--white, #ffffff);
   background: #96bf48;
   padding: 0.85rem 1.6rem;
   border-radius: 999px;
   text-decoration: none;
-  box-shadow: 0 16px 30px -14px rgba(252, 189, 29, 0.55);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 16px 30px -14px rgba(150, 191, 72, 0.55);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .wk-hero__cta:hover {
+  background: #FF9900;
   transform: translateY(-2px);
-  box-shadow: 0 20px 34px -14px rgba(99, 91, 255, 0.6);
+  box-shadow: 0 20px 34px -14px rgba(255, 153, 0, 0.55);
 }
 
 .wk-hero__cta-note {
@@ -118,20 +119,98 @@
 }
 
 /* =========================================
-   Video / Media Styling
+   Video / Media & Theater Mode Styling
 ========================================= */
 .wk-hero__media {
   position: relative;
 }
 
+.wk-hero__media.is-expanded {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
 .wk-hero__video {
   position: relative;
-  border-radius: var(--radius-lg, 16px);
+  border-radius: var(--radius-lg, 18px);
   overflow: hidden;
   aspect-ratio: 16 / 11;
   background: linear-gradient(160deg, #635bff 0%, #100e28 100%);
-  box-shadow: var(--shadow-float, 0 20px 40px rgba(0,0,0,0.1));
+  box-shadow: var(--shadow-float, 0 20px 40px rgba(0,0,0,0.12));
   animation: wkFloat 7s ease-in-out infinite;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Active Playing State (Wide Cinema Screen) */
+.wk-hero__video.is-playing {
+  animation: none;
+  aspect-ratio: 17 /8;
+  background: #0b0f19;
+  border: 2px solid rgba(255, 153, 0, 0.45);
+  box-shadow: 0 28px 65px rgba(15, 23, 42, 0.35);
+}
+
+/* Continuous Floating Picture-in-Picture when user scrolls down */
+.wk-hero__video.is-floating-mini {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  aspect-ratio: 16 / 9;
+  z-index: 9990;
+  border-radius: 14px;
+  border: 2px solid #FF9900;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+.wk-video-player-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000000;
+}
+
+.wk-hero__video-element {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000000;
+}
+
+.wk-video-close-btn,
+.wk-video-back-top {
+  position: absolute;
+  top: 12px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.wk-video-close-btn {
+  right: 12px;
+}
+
+.wk-video-back-top {
+  right: 54px;
+}
+
+.wk-video-close-btn:hover,
+.wk-video-back-top:hover {
+  background: #FF9900;
+  transform: scale(1.06);
 }
 
 .wk-hero__video-poster {
@@ -200,7 +279,6 @@
 ========================================= */
 @media (max-width: 900px) {
   .wk-hero {
-    /* Mobile par image ko cut hone se bachanay ke liye position adjust ki hai */
     background-position: left center; 
     padding-top: 140px; 
     padding-bottom: 140px; 
@@ -209,18 +287,21 @@
   .wk-hero__grid {
     grid-template-columns: 1fr;
     gap: 40px;
+    margin-top: 80px;
+  }
+
+  .wk-hero__grid.is-theater-mode {
+    margin-top: 20px;
   }
   
   .wk-hero__copy {
     max-width: 100%;
   }
 
- 
   .wk-hero__headline {
     font-size: 2.2rem;
   }
 
-  /* Wave ki height mobile par kam kar di hai taake ziada jagah na le */
   .hero-wave svg {
     height: 70px;
   }
@@ -228,13 +309,17 @@
 
 @media (max-width: 480px) {
   .wk-hero__headline {
-    font-size: 1.8rem;
+    font-size: 1.85rem;
   }
   .wk-hero__sub {
     font-size: 1rem;
   }
   .hero-wave svg {
     height: 50px;
-    
+  }
+  .wk-hero__video.is-floating-mini {
+    width: 260px;
+    bottom: 14px;
+    right: 14px;
   }
 }

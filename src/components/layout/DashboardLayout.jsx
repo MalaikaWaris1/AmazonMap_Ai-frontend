@@ -17,6 +17,52 @@ import "./DashboardLayout.css";
 
 const WORKSPACE_LIST_KEY = "amazonmap_workspaces_list";
 
+const ROUTE_BY_KEYWORD = [
+  { keys: ["command", "overview", "dashboard"], path: "/dashboard" },
+  { keys: ["import", "shopify", "fetch"], path: "/dashboard/import" },
+  { keys: ["clean", "audit", "html", "normalize"], path: "/dashboard/clean" },
+  { keys: ["map", "ai", "qwen", "sp-api"], path: "/dashboard/mapping" },
+  { keys: ["transform", "rule", "ruleset", "unit"], path: "/dashboard/transform" },
+  { keys: ["validat", "schema", "compliance"], path: "/dashboard/validate" },
+  { keys: ["review", "sign", "seller"], path: "/dashboard/review" },
+  { keys: ["publish", "amazon", "listing", "sync"], path: "/dashboard/publish" },
+];
+
+function resolveStepPath(step, index) {
+  if (step?.path && step.path.startsWith("/dashboard")) {
+    return step.path;
+  }
+  const combined = `${step?.label || ""} ${step?.short || ""}`.toLowerCase();
+  const matched = ROUTE_BY_KEYWORD.find((entry) =>
+    entry.keys.some((k) => combined.includes(k))
+  );
+  if (matched) return matched.path;
+
+  const orderedDashboardRoutes = [
+    "/dashboard",
+    "/dashboard/import",
+    "/dashboard/clean",
+    "/dashboard/mapping",
+    "/dashboard/transform",
+    "/dashboard/validate",
+    "/dashboard/review",
+    "/dashboard/publish",
+  ];
+  return orderedDashboardRoutes[index - 2] || "/dashboard";
+}
+
+function isCompletedSetupStep(step, index) {
+  const label = String(step?.label || "").toLowerCase();
+  const short = String(step?.short || "").toLowerCase();
+  return (
+    index < 2 ||
+    label.includes("auth") ||
+    label.includes("workspace") ||
+    short.includes("jwt") ||
+    short.includes("linked")
+  );
+}
+
 function Curtain() {
   const { pathname } = useLocation();
   const [playing, setPlaying] = useState(false);
@@ -83,8 +129,7 @@ function Sidebar() {
   };
 
   const currentTab = new URLSearchParams(search).get("tab") || "workspace";
-  const isSettingsPath =
-    pathname === "/dashboard/settings" || pathname === "/settings";
+  const isSettingsPath = pathname === "/dashboard/settings";
 
   return (
     <aside className="sidebar">
@@ -97,7 +142,7 @@ function Sidebar() {
           aria-expanded={wsMenuOpen}
         >
           <div className="brand-icon">
-            <ShieldCheck size={20} />
+            <ShieldCheck size={19} />
           </div>
           <div className="ws-switcher-meta">
             <p className="brand-name truncate">
@@ -180,38 +225,37 @@ function Sidebar() {
       {/* Pipeline Steps */}
       <nav className="sidebar-nav">
         {STEPS.map((step, i) => {
-          const isActive =
-            Boolean(step.path) &&
-            (pathname === step.path ||
-              (pathname === "/" && step.path === "/dashboard"));
-          const isDone = completed.includes(i);
-          const isLocked = i > unlocked;
+          const targetPath = resolveStepPath(step, i);
+          const isSetupDoneStep = isCompletedSetupStep(step, i);
+          const isLocked = isSetupDoneStep || i > unlocked;
+          const isClickable = !isLocked && Boolean(targetPath);
+          const isActive = isClickable && pathname === targetPath;
+          const isDone = isSetupDoneStep || completed.includes(i);
           const Icon = step.icon;
 
           return (
             <button
-              key={step.label}
+              key={step.label || targetPath || i}
               type="button"
-              disabled={isLocked || !step.path}
+              disabled={!isClickable}
+              aria-disabled={!isClickable}
               onClick={() => {
-                if (step.path) navigate(step.path);
+                if (isClickable) navigate(targetPath);
               }}
-              className={`nav-item ${isActive ? "active" : ""} ${
-                isLocked ? "locked" : ""
-              }`}
+              className={`nav-item ${isActive ? "active" : ""} ${isSetupDoneStep ? "completed-locked" : isLocked ? "locked" : ""
+                }`}
             >
               <span
-                className={`step-num ${isDone ? "done" : ""} ${
-                  isActive && !isDone ? "current" : ""
-                }`}
+                className={`step-num ${isDone ? "done" : ""} ${isActive && !isDone ? "current" : ""
+                  }`}
               >
-                {isDone ? <Check size={15} /> : isLocked ? <Lock size={13} /> : i + 1}
+                {isDone ? <Check size={14} /> : isLocked ? <Lock size={12} /> : i + 1}
               </span>
               <span className="nav-text">
                 <span className="truncate nav-label">{step.label}</span>
                 <span className="truncate text-xs text-muted">{step.short}</span>
               </span>
-              <Icon size={16} className="nav-icon" />
+              <Icon size={15} className="nav-icon" />
             </button>
           );
         })}
@@ -223,22 +267,20 @@ function Sidebar() {
         <button
           type="button"
           onClick={() => navigate("/dashboard/settings?tab=workspace")}
-          className={`nav-item simple ${
-            isSettingsPath && currentTab === "workspace" ? "active" : ""
-          }`}
+          className={`nav-item simple ${isSettingsPath && currentTab === "workspace" ? "active" : ""
+            }`}
         >
-          <Store size={16} />
+          <Store size={15} />
           <span>Workspace &amp; connections</span>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/dashboard/settings?tab=security")}
-          className={`nav-item simple ${
-            isSettingsPath && currentTab === "security" ? "active" : ""
-          }`}
+          className={`nav-item simple ${isSettingsPath && currentTab === "security" ? "active" : ""
+            }`}
         >
-          <Settings size={16} />
+          <Settings size={15} />
           <span>Account &amp; security</span>
         </button>
       </nav>
@@ -267,13 +309,18 @@ export function StepFooter({ to, label, stepIndex, back }) {
   return (
     <div className="step-footer">
       {back ? (
-        <button className="btn btn-outline" onClick={() => navigate(back.to)}>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() => navigate(back.to)}
+        >
           {back.label}
         </button>
       ) : (
         <span />
       )}
       <button
+        type="button"
         className="btn btn-primary btn-lg"
         onClick={() => {
           unlock(stepIndex);

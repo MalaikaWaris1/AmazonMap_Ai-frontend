@@ -23,7 +23,7 @@
 .faq-left-card {
   position: sticky;
   top: 40px;
-  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%); /* Slightly different distinct grey background */
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 20px;
   padding: 40px 30px;
@@ -101,6 +101,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   font-size: 16px;
   font-weight: 600;
   color: #1f2937;
@@ -111,6 +112,7 @@
   font-weight: 400;
   color: #FF9900; 
   transition: transform 0.3s ease;
+  flex-shrink: 0;
 }
 
 .faq-answer {
@@ -120,6 +122,10 @@
   font-size: 14px;
   color: #6b7280;
   line-height: 1.6;
+}
+
+.faq-answer p {
+  margin: 0;
 }
 
 /* Active / Expanded State */
@@ -132,34 +138,35 @@
 }
 
 .faq-item.active .faq-answer {
-  max-height: 150px; 
+  max-height: 180px; 
   padding-top: 12px;
 }
 
 /* ==================================
-   Functional View More / Less Button
+   Shopify Green -> Amazon Orange Button
 ================================== */
 .faq-view-more-btn {
   align-self: flex-start;
-  background-color: #4b6584; 
+  background-color: #96bf48; 
   color: #ffffff;
   border: none;
   padding: 12px 28px;
   border-radius: 8px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.3s ease, transform 0.2s ease;
-  box-shadow: 0 4px 12px rgba(75, 101, 132, 0.2);
+  transition: background-color 0.3s ease, transform 0.2s ease, box-shadow 0.3s ease;
+  box-shadow: 0 4px 14px rgba(150, 191, 72, 0.3);
 }
 
 .faq-view-more-btn:hover {
-  background-color: #3b526d;
+  background-color: #FF9900;
   transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(255, 153, 0, 0.32);
 }
 
 /* ==================================
-   Bottom Support Bar
+   Bottom Support Bar & Original Brand Logos
 ================================== */
 .faq-support-bar {
   background: #ffffff;
@@ -182,12 +189,13 @@
 .support-icon {
   width: 42px;
   height: 42px;
-  background: rgba(150, 191, 72, 0.15);
+  background: rgba(150, 191, 72, 0.16);
+  color: #638525;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  flex-shrink: 0;
 }
 
 .support-text {
@@ -211,14 +219,25 @@
 .support-badges {
   display: flex;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-size: 11px;
   font-weight: 700;
   padding: 6px 12px;
   border-radius: 6px;
   text-transform: uppercase;
+}
+
+.badge-brand-logo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  display: block;
 }
 
 .shopify-badge {

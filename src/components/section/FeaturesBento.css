@@ -1,8 +1,8 @@
 /* ==================================
-   Bento Section & Light Background Theme
+   Bento Section & Compact Light Theme
 ================================== */
 .bento-section {
-  padding: 100px 20px;
+  padding: 64px 20px;
   background-color: #f9fafb; 
   color: #111827;
   position: relative;
@@ -12,11 +12,11 @@
 
 .bento-bg-glow {
   position: absolute;
-  width: 500px;
-  height: 500px;
+  width: 440px;
+  height: 440px;
   border-radius: 50%;
   filter: blur(120px);
-  opacity: 0.25; 
+  opacity: 0.22; 
   z-index: 0;
   pointer-events: none;
 }
@@ -25,25 +25,25 @@
 .amazon-glow { background-color: #FF9900; bottom: -100px; right: -100px; }
 
 .bento-container {
-  max-width: 1200px;
+  max-width: 1180px;
   margin: 0 auto;
   position: relative;
   z-index: 1;
 }
 
-.bento-header { text-align: center; margin-bottom: 60px; }
-.bento-header h2 { font-size: 36px; font-weight: 800; margin: 0 0 15px 0; color: #111827; }
+.bento-header { text-align: center; margin-bottom: 36px; }
+.bento-header h2 { font-size: 32px; font-weight: 800; margin: 0 0 10px 0; color: #111827; }
 .bento-header h2 span { color: #FF9900; }
-.bento-header p { color: #4b5563; font-size: 16px; max-width: 500px; margin: 0 auto; }
+.bento-header p { color: #4b5563; font-size: 15px; max-width: 500px; margin: 0 auto; }
 
 /* ==================================
-   Bento Grid Layout
+   Bento Grid Layout (Compact Rows)
 ================================== */
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 300px); 
-  gap: 25px;
+  grid-template-rows: repeat(2, 235px); 
+  gap: 18px;
 }
 
 .bento-wide { grid-column: span 2; }
@@ -54,9 +54,9 @@
 ================================== */
 .bento-card {
   background: #ffffff; 
-  border: 1px solid rgba(0, 0, 0, 0.05); /* Static light border */
-  border-radius: 24px;
-  padding: 35px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 20px;
+  padding: 24px 28px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -69,36 +69,34 @@
   cursor: pointer;
 }
 
-/* Animated Top Line Fill Effect */
 .bento-card::before {
   content: '';
   position: absolute;
   top: 0;
   left: 0;
-  height: 4px; /* Line ki motayi */
-  width: 0; /* Shuru mein line gayab hogi */
-  transition: width 0.4s ease-out; /* Tezi se bharne ka effect */
+  height: 4px;
+  width: 0;
+  transition: width 0.4s ease-out;
   z-index: 10;
 }
 
 .card-mapping::before, .card-sync::before { background-color: #96bf48; }
 .card-validation::before, .card-rules::before { background-color: #FF9900; }
 
-/* Jab hover ho toh line 100% fill ho jaye */
 .bento-card:hover::before {
   width: 100%;
 }
 
 .bento-card:hover {
-  transform: translateY(-8px) rotateX(2deg) rotateY(-2deg);
+  transform: translateY(-6px) rotateX(2deg) rotateY(-2deg);
 }
 
 .card-mapping:hover, .card-sync:hover {
-  box-shadow: 0 25px 50px -12px rgba(150, 191, 72, 0.15); 
+  box-shadow: 0 22px 45px -12px rgba(150, 191, 72, 0.16); 
 }
 
 .card-validation:hover, .card-rules:hover {
-  box-shadow: 0 25px 50px -12px rgba(255, 153, 0, 0.15); 
+  box-shadow: 0 22px 45px -12px rgba(255, 153, 0, 0.16); 
 }
 
 .card-content {
@@ -107,8 +105,8 @@
   transform: translateZ(20px); 
 }
 
-.card-content h3 { font-size: 22px; font-weight: 700; margin: 0 0 10px 0; color: #1f2937; }
-.card-content p { font-size: 14px; color: #6b7280; line-height: 1.5; margin: 0; }
+.card-content h3 { font-size: 20px; font-weight: 700; margin: 0 0 6px 0; color: #1f2937; }
+.card-content p { font-size: 13.5px; color: #6b7280; line-height: 1.45; margin: 0; }
 
 /* ==================================
    Inside Card 3D Visuals
@@ -116,7 +114,7 @@
 .card-3d-visual {
   position: relative;
   width: 100%;
-  height: 100%;
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -130,53 +128,60 @@
 .bento-card:hover .float-layer-2 { transform: translateZ(70px) scale(1.05); }
 
 /* ==================================
-   --- AI Mapping Visual (ANIMATED) --- 
+   --- AI Mapping Visual (Original Logos) --- 
 ================================== */
 .mapping-nodes { 
   display: flex; 
   align-items: center; 
-  gap: 15px; 
-  margin-top: 20px; 
+  gap: 14px; 
+  margin-top: 8px; 
 }
 
 .node { 
-  width: 50px; 
-  height: 50px; 
+  width: 52px; 
+  height: 52px; 
   border-radius: 14px; 
   display: flex; 
   justify-content: center; 
   align-items: center; 
   font-weight: 800; 
-  font-size: 18px; 
+  font-size: 16px; 
   position: relative; 
   z-index: 2;
 }
 
-/* Nodes Par Smooth Pulsing aur Scaling Effect */
+.node-brand-img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: block;
+}
+
 .shopify-node { 
-  background: #96bf48; 
-  color: #fff; 
+  background: #f4faeb; 
+  border: 1.5px solid rgba(150, 191, 72, 0.45);
   animation: pulseGreen 2s infinite ease-in-out; 
 }
 
 .amazon-node { 
-  background: #FF9900; 
-  color: #fff; 
+  background: #fff8eb; 
+  border: 1.5px solid rgba(255, 153, 0, 0.45);
   animation: pulseOrange 2s infinite ease-in-out 1s; 
 }
 
 .ai-node { 
-  background: #635BFF; 
-  color: #fff; 
+  background: #232F3E; 
+  color: #FF9900; 
   border-radius: 50%; 
+  gap: 3px;
+  font-size: 14px;
   animation: pulseBlue 2s infinite ease-in-out 0.5s; 
 }
 
-/* Lines ke andar Data Transfer (Glowing light) Animation */
 .line { 
-  width: 45px; 
+  width: 48px; 
   height: 4px; 
-  background: rgba(0,0,0,0.05); 
+  background: rgba(0, 0, 0, 0.06); 
   position: relative; 
   overflow: hidden; 
   border-radius: 2px; 
@@ -189,12 +194,10 @@
   left: -100%;
   width: 50%; 
   height: 100%;
-  /* Blue color ki glow jo line ke andar chalegi */
-  background: linear-gradient(90deg, transparent, rgba(99, 91, 255, 0.8), transparent);
+  background: linear-gradient(90deg, transparent, #FF9900, transparent);
   animation: dataTransfer 1.5s infinite linear;
 }
 
-/* Animation Keyframes */
 @keyframes dataTransfer {
   0% { left: -100%; }
   100% { left: 100%; }
@@ -202,61 +205,107 @@
 
 @keyframes pulseGreen {
   0%, 100% { box-shadow: 0 5px 15px rgba(150, 191, 72, 0.2); transform: scale(1); }
-  50% { box-shadow: 0 10px 25px rgba(150, 191, 72, 0.5); transform: scale(1.05); }
+  50% { box-shadow: 0 10px 24px rgba(150, 191, 72, 0.45); transform: scale(1.05); }
 }
 
 @keyframes pulseBlue {
-  0%, 100% { box-shadow: 0 5px 15px rgba(99, 91, 255, 0.3); transform: scale(1); }
-  50% { box-shadow: 0 10px 30px rgba(99, 91, 255, 0.6); transform: scale(1.1); }
+  0%, 100% { box-shadow: 0 5px 15px rgba(35, 47, 62, 0.25); transform: scale(1); }
+  50% { box-shadow: 0 10px 26px rgba(255, 153, 0, 0.45); transform: scale(1.08); }
 }
 
 @keyframes pulseOrange {
   0%, 100% { box-shadow: 0 5px 15px rgba(255, 153, 0, 0.2); transform: scale(1); }
-  50% { box-shadow: 0 10px 25px rgba(255, 153, 0, 0.5); transform: scale(1.05); }
+  50% { box-shadow: 0 10px 24px rgba(255, 153, 0, 0.45); transform: scale(1.05); }
 }
 
-/* --- Rule Transformation Visual --- */
-.gear-icon { font-size: 70px; opacity: 0.8; }
+/* --- Rule Transformation Visual (Shopify -> Rules -> Amazon) --- */
+.rule-flow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border-radius: 50px;
+  background: #fffaf2;
+  border: 1px solid rgba(255, 153, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(255, 153, 0, 0.1);
+}
+
+.rule-mini-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+
+.rule-arrow {
+  color: #9ca3af;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.rule-engine-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #232F3E;
+  color: #FF9900;
+  font-size: 12px;
+  font-weight: 700;
+}
 
 /* --- Sync Badge Visual --- */
 .sync-badge {
-  background: rgba(39, 201, 63, 0.1); border: 1px solid #27c93f; color: #27c93f; padding: 10px 25px; border-radius: 50px; font-weight: 700; display: flex; align-items: center; gap: 10px; box-shadow: 0 0 20px rgba(39, 201, 63, 0.2);
+  background: rgba(39, 201, 63, 0.1); 
+  border: 1px solid #27c93f; 
+  color: #27c93f; 
+  padding: 9px 22px; 
+  border-radius: 50px; 
+  font-weight: 700; 
+  font-size: 13.5px;
+  display: flex; 
+  align-items: center; 
+  gap: 9px; 
+  box-shadow: 0 0 20px rgba(39, 201, 63, 0.18);
 }
+
 .live-dot {
-  width: 10px; height: 10px; background: #27c93f; border-radius: 50%; animation: pulse 1.5s infinite;
+  width: 9px; 
+  height: 9px; 
+  background: #27c93f; 
+  border-radius: 50%; 
+  animation: pulseBadge 1.5s infinite;
 }
-/* Yeh neechay wala pulse already majood tha badge ke liye */
+
 @keyframes pulseBadge {
   0% { box-shadow: 0 0 0 0 rgba(39, 201, 63, 0.7); }
   70% { box-shadow: 0 0 0 10px rgba(39, 201, 63, 0); }
   100% { box-shadow: 0 0 0 0 rgba(39, 201, 63, 0); }
 }
-.live-dot { animation: pulseBadge 1.5s infinite; }
 
 /* ==================================
-   Schema Validation FIXED Layout
+   Schema Validation Compact Layout
 ================================== */
 .card-validation { padding: 0; }
-.card-validation .card-content { padding: 30px 35px 0 35px; }
+.card-validation .card-content { padding: 24px 28px 0 28px; }
 
 .validation-visual {
   width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column; 
   align-items: center; 
   justify-content: flex-start; 
-  padding-top: 15px; 
-  gap: 15px; 
+  padding: 12px 0 18px 0;
+  gap: 10px; 
 }
 
-/* Flicker-free Slideshow Container */
 .validation-slideshow {
   width: 85%;
-  height: 130px; /* Thori choti height taake 5 fields fit aa sakain */
+  height: 105px;
   position: relative;
   border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.07);
   overflow: hidden;
 }
 
@@ -267,122 +316,111 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0; /* Default hidden */
-  transition: opacity 0.8s ease-in-out; /* Smooth fade effect */
+  opacity: 0;
+  transition: opacity 0.8s ease-in-out;
 }
 
 .validation-img.active {
-  opacity: 1; /* Jo image active hogi sirf wo dikhegi */
+  opacity: 1;
 }
 
-/* Glassmorphic SKU Validation Design */
 .validation-stack {
   width: 85%;
   display: flex;
   flex-direction: column;
-  gap: 20px; /* Gap kam kiya taake 5 items asani se aa jayen */
-  margin-bottom: 5px;
+  gap: 8px;
+  margin-bottom: 0;
 }
 
 .validate-box {
-  padding: 8px 12px;
+  padding: 6px 11px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #374151;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   transition: transform 0.3s ease;
 }
 
-/* Glassmorphism Effect */
 .glass-effect {
-  background: rgba(255, 255, 255, 0.4); /* Translucent background */
-  backdrop-filter: blur(10px); /* Peechay ka hissa blur karega */
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(0, 0, 0, 0.05); /* Halki si border */
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03); /* Soft shadow */
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.025);
 }
 
 .bento-card:hover .validate-box {
-  transform: translateX(8px);
+  transform: translateX(6px);
 }
 
-.check-icon { font-size: 13px; }
+.check-icon {
+  color: #16a34a;
+  flex-shrink: 0;
+}
 
 /* ==================================
    Responsive Design
 ================================== */
-/* ==================================
-   Responsive Design (No Extra Space Fix)
-================================== */
-
-/* Tablet & Small Laptops (992px) */
 @media (max-width: 992px) {
   .bento-grid { 
-    grid-template-columns: 1fr 1fr; /* 2 columns */
-    /* Fixed 300px height hata di taake extra space na bache */
+    grid-template-columns: 1fr 1fr;
     grid-template-rows: auto; 
-    grid-auto-rows: minmax(280px, auto); /* Content ke hisaab se height khud adjust hogi */
-    gap: 20px;
+    grid-auto-rows: minmax(220px, auto);
+    gap: 18px;
   }
   
   .bento-wide { grid-column: span 2; }
   .bento-tall { grid-row: span 1; grid-column: span 2; }
   
-  /* Tablet par validation card ke elements ko center aur proper width dena */
-  .validation-visual { padding-bottom: 25px; }
-  .validation-slideshow { width: 75%; height: 160px; }
+  .validation-visual { padding-bottom: 20px; }
+  .validation-slideshow { width: 75%; height: 140px; }
   .validation-stack { width: 75%; }
 }
 
-/* Mobile Screens (768px) */
 @media (max-width: 768px) {
-  .bento-section { padding: 60px 15px; }
-  .bento-header h2 { font-size: 28px; }
+  .bento-section { padding: 48px 15px; }
+  .bento-header h2 { font-size: 26px; }
   
   .bento-grid { 
-    grid-template-columns: 1fr; /* Sirf 1 column */
+    grid-template-columns: 1fr;
     grid-template-rows: auto; 
     grid-auto-rows: auto;
   }
   
   .bento-wide, .bento-tall { grid-column: span 1; }
   
-  /* Cards ke andar ki extra padding ko mobile ke liye kam kiya */
   .bento-card {
-    padding: 25px;
-    min-height: auto; /* Height auto ki taake sirf content jitni jagah le */
-    gap: 25px; /* Text aur 3D image ke darmiyan fasla */
+    padding: 22px;
+    min-height: auto;
+    gap: 20px;
   }
   
   .card-validation .card-content {
-    padding: 25px 25px 0 25px;
+    padding: 22px 22px 0 22px;
   }
 
-  /* Images aur UI ko full width kiya taake space barabar lagay */
-  .validation-slideshow { width: 100%; height: 140px; }
+  .validation-slideshow { width: 100%; height: 130px; }
   .validation-stack { width: 100%; margin-bottom: 0; }
 }
 
-/* Extra Small Screens (iPhone SE etc - 480px) */
 @media (max-width: 480px) {
-  .bento-header h2 { font-size: 24px; }
-  .bento-header p { font-size: 14px; }
+  .bento-header h2 { font-size: 23px; }
+  .bento-header p { font-size: 13.5px; }
   
-  .card-content h3 { font-size: 19px; }
+  .card-content h3 { font-size: 18px; }
   .card-content p { font-size: 13px; }
   
-  .validation-slideshow { height: 110px; }
+  .validation-slideshow { height: 105px; }
   .validate-box { font-size: 11px; padding: 6px 10px; }
-  .check-icon { font-size: 12px; }
   
-  /* AI Mapping nodes ko thora chota kiya taake mobile screen se bahar na niklein */
-  .node { width: 40px; height: 40px; font-size: 14px; }
+  .node { width: 42px; height: 42px; font-size: 13px; }
+  .node-brand-img { width: 24px; height: 24px; }
   .line { width: 30px; }
   
-  /* Rule Transformation / Sync Icon size adjust */
-  .gear-icon { font-size: 55px; }
-  .sync-badge { font-size: 12px; padding: 8px 20px; }
+  .rule-flow-pill { padding: 7px 12px; gap: 7px; }
+  .rule-mini-logo { width: 20px; height: 20px; }
+  .sync-badge { font-size: 12px; padding: 8px 18px; }
 }

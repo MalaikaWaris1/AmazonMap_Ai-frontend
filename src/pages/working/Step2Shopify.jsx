@@ -1,6 +1,6 @@
 import React from 'react';
 // Yahan apne dashboard ki image lagayen
-import step2Image from '../../assets/img2.jpg';
+import step2Image from '../../assets/i1.png';
 // Yahan apne Sellbrite jese textured blob PNG ka path dein
 // import blobTexture from '../../assets/blob-texture.png'; 
 import './Step2Shopify.css';

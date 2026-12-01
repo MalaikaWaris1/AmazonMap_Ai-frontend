@@ -14,7 +14,7 @@ const Workflow = () => {
 
   // TABDEELI: bgImage mein imported variables laga diye aur icon wapas le aaye
   const steps = [
-    { id: '01', title: 'Connect Shopify', desc: 'Securely link your Shopify store with just one click.', icon: '🛍️', theme: '#4a7c1b', bgImage: step1Img },
+    { id: '01', title: 'Connect Shopify & Amazon', desc: 'Securely link your Shopify store with just one click.', icon: '🛍️', theme: '#4a7c1b', bgImage: step1Img },
     { id: '02', title: 'Import Products', desc: 'Auto-fetch your entire product catalog, variants, and images.', icon: '📥', theme: '#1a56db', bgImage: step2Img },
     { id: '03', title: 'AI Mapping', desc: 'Our AI engine intelligently maps Shopify fields to Amazon schema.', icon: '🧠', theme: '#4f46e5', bgImage: step3Img },
     { id: '04', title: 'Transform & Validate', desc: 'Apply custom rules and validate data to ensure zero errors.', icon: '⚙️', theme: '#e11d48', bgImage: step4Img },
@@ -30,7 +30,7 @@ const Workflow = () => {
   }, [steps.length]);
 
   return (
-    <section className="workflow-section">
+    <section id="workflow" className="workflow-section">
       <div className="workflow-container">
         <div className="workflow-header">
           <h2>How AmazonMap<span>Ai</span> Works</h2>

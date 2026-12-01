@@ -1,6 +1,6 @@
 import React from 'react';
 // Placeholder — replace with a visual of the seller-facing question flow.
-import step5Image from '../../assets/img2.jpg';
+import step5Image from '../../assets/i5.png';
 import './Step5Validation.css';
 
 export default function Step5Validation() {

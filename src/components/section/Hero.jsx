@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
 import './Hero.css';
 
 // Apne assets folder mein ye 5 images rakh lijiye
@@ -12,6 +14,9 @@ const Hero = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const slides = [bg1, bg2, bg3, bg4, bg5];
 
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
   // 4 seconds ke baad smoothly image change karne ka logic
   useEffect(() => {
     const timer = setInterval(() => {
@@ -19,6 +24,23 @@ const Hero = () => {
     }, 4000);
     return () => clearInterval(timer);
   }, [slides.length]);
+
+  const handleStartDemo = () => {
+    const section = document.getElementById('demo-workflow');
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      navigate('/#demo-workflow');
+    }
+  };
+
+  const handleExploreDashboard = () => {
+    if (isAuthenticated) {
+      navigate('/dashboard');
+    } else {
+      navigate('/auth', { state: { from: '/dashboard' } });
+    }
+  };
 
   return (
     <section className="hero-section">
@@ -51,10 +73,18 @@ const Hero = () => {
         </p>
 
         <div className="hero-buttons">
-          <button className="btn-primary1">
+          <button
+            type="button"
+            className="btn-primary1"
+            onClick={handleStartDemo}
+          >
             Start demo workflow <span className="arrow">→</span>
           </button>
-          <button className="btn-secondary">
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleExploreDashboard}
+          >
             Explore dashboard
           </button>
         </div>
@@ -72,7 +102,6 @@ const Hero = () => {
       </div>
 
       {/* Animated Shape Divider (Wave) bilkul bottom par */}
-     {/* Animated Shape Divider (Wave) bilkul bottom par */}
       <div className="hero-wave">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
           <path 

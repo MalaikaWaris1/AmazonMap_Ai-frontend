@@ -7,8 +7,8 @@ import FeaturesBento from '../components/section/FeaturesBento';
 import Benefits from '../components/section/Benefits';
 import FAQSection from '../components/section/FAQSection';
 import MultiChannelSection from '../components/section/MultiChannelSection';
-import TestimonialsSection from '../components/section/TestimonialsSection';
 import IntegrationsSection from '../components/section/IntegrationsSection';
+import Services from '../components/section/Services';
 
 const Home = () => {
   return (
@@ -17,10 +17,11 @@ const Home = () => {
       <TrustedLogos/>
        <Workflow/>
        <FeaturesBento/>
+       <Services />
        <Benefits/>
        <MultiChannelSection/>
        <IntegrationsSection/>
-       <TestimonialsSection/>
+       
        <FAQSection/>
       
     </div>

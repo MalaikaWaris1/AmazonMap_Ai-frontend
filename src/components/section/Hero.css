@@ -1,3 +1,5 @@
+/* @import url('https://fonts.googleapis.com/css2?family=Engagement&display=swap'); */
+@import url('https://fonts.googleapis.com/css2?family=Racing+Sans+One&display=swap');
 .hero-section {
   position: relative;
   width: 100%;
@@ -67,6 +69,7 @@
   line-height: 1.1;
   margin: 0 0 10px 0;
   letter-spacing: -1px;
+   
 }
 
 .hero-content p {

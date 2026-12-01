@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { Headphones } from 'lucide-react';
+import shopifyLogo from '../../assets/shopify-logo.png';
+import amazonLogo from '../../assets/amazon-logo.png';
 import './FAQSection.css';
 
 const FAQSection = () => {
@@ -9,28 +12,36 @@ const FAQSection = () => {
   // Full FAQ list (Pehle 4 default dikhenge, baqi "View More" par)
   const faqs = [
     {
-      question: "How does the AI map Shopify products to Amazon categories?",
-      answer: "Our explainable AI engine analyzes your Shopify product titles, descriptions, and attributes in seconds, automatically matching them to the most precise Amazon category nodes with high accuracy."
+      question: "How does Qwen-QLora AI map Shopify products to Amazon categories?",
+      answer: "Our explainable Qwen-QLora AI engine analyzes your Shopify product titles, descriptions, and attributes in seconds, matching them to exact Amazon SP-API category nodes with clear confidence scores."
     },
     {
       question: "Will this prevent Amazon schema and upload errors?",
-      answer: "Yes! Our built-in Amazon Schema Validator pre-checks all your listings against Amazon's strict requirements and formatting rules before publishing, guaranteeing zero upload errors."
+      answer: "Yes! Our built-in Schema & Compliance Gate validates all your listings against Amazon's strict attribute and formatting requirements before publishing, eliminating upload rejections."
     },
     {
-      question: "How does real-time inventory syncing work?",
-      answer: "The platform maintains a continuous, synchronized data flow between your Shopify store and Amazon. Whenever an item is sold on either channel, stock levels update instantly across both platforms to prevent overselling."
+      question: "Can I review and approve AI edits before listings go live on Amazon?",
+      answer: "Absolutely. Our Seller Review & Sign-Off module lets you compare your original Shopify listing side-by-side with AI-optimized fields so nothing is published without your final approval."
     },
     {
-      question: "Can I set custom pricing and title rules for Amazon?",
-      answer: "Absolutely. Our Rule Transformation feature allows you to apply custom logic to automatically adjust pricing multipliers, optimize product titles for Amazon SEO, and set inventory buffers."
+      question: "Can I set custom pricing, title, and inventory rules for Amazon?",
+      answer: "Yes. Our Rule-Based Transformation engine lets you apply custom logic to automatically adjust pricing multipliers, optimize product titles, and configure inventory buffers."
     },
     {
-      question: "How long does it take to sync thousands of products?",
-      answer: "What traditionally takes weeks of manual mapping is completed in just minutes. You can bulk-process thousands of products seamlessly through our automated pipeline."
+      question: "How does catalog cleaning handle messy Shopify HTML or missing attributes?",
+      answer: "Before mapping begins, our Data Cleaning & Audit step strips broken HTML tags, normalizes measurement units, and flags missing barcodes or incomplete fields automatically."
     },
     {
-      question: "Do I need technical or coding knowledge to use this?",
-      answer: "Not at all. The pipeline is designed to be beautifully simple and plug-and-play. Just connect your Shopify store, and our AI guides you through the rest."
+      question: "How long does it take to process a large Shopify catalog?",
+      answer: "What traditionally takes weeks of manual spreadsheet mapping is completed in minutes. You can import, clean, transform, and validate entire Shopify catalogs in a single guided pipeline."
+    },
+    {
+      question: "Is my workspace and catalog data protected behind authentication?",
+      answer: "Yes. All pipeline modules—from Shopify import to Amazon publishing—are protected behind user authentication so only signed-in workspace users can access or modify your catalog."
+    },
+    {
+      question: "Do I need technical or coding knowledge to use AmazonMapAi?",
+      answer: "Not at all. The pipeline is built to be simple and transparent—connect your catalog, review the AI suggestions, and publish directly without writing any code."
     }
   ];
 
@@ -52,7 +63,7 @@ const FAQSection = () => {
             Questions? We've Got <span>Answers.</span>
           </h2>
           <p className="faq-description">
-            Get clear answers about our AI-powered Shopify to Amazon pipeline, from mapping to real-time syncing.
+            Get clear answers about our AI-powered Shopify to Amazon pipeline, from catalog cleaning and mapping to schema validation.
           </p>
         </div>
 
@@ -78,24 +89,33 @@ const FAQSection = () => {
 
           {/* Functional View More / View Less Button */}
           <button 
+            type="button"
             className="faq-view-more-btn"
             onClick={() => setShowAll(!showAll)}
           >
             {showAll ? 'View Less' : 'View More'}
           </button>
 
-          {/* Bottom Support Card */}
+          {/* Bottom Support Card with Original Logos */}
           <div className="faq-support-bar">
             <div className="support-left">
-              <div className="support-icon">🎧</div>
+              <div className="support-icon">
+                <Headphones size={20} strokeWidth={2.2} />
+              </div>
               <div className="support-text">
                 <span className="support-label">Email Support</span>
-                <span className="support-email">support@ai-amazonsync.com</span>
+                <span className="support-email">support@amazonmapai.com</span>
               </div>
             </div>
             <div className="support-badges">
-              <span className="badge-pill shopify-badge">Shopify Verified</span>
-              <span className="badge-pill amazon-badge">APN Partner</span>
+              <span className="badge-pill shopify-badge">
+                <img src={shopifyLogo} alt="Shopify" className="badge-brand-logo" />
+                Shopify Ready
+              </span>
+              <span className="badge-pill amazon-badge">
+                <img src={amazonLogo} alt="Amazon" className="badge-brand-logo" />
+                Amazon SP-API
+              </span>
             </div>
           </div>
 

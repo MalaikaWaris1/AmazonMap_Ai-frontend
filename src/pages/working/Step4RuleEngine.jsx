@@ -1,6 +1,6 @@
 import React from 'react';
 // Placeholder — replace with a visual of the Rule Engine's JSON output.
-import step4Image from '../../assets/img2.jpg';
+import step4Image from '../../assets/i3.png';
 import './Step4RuleEngine.css';
 
 export default function Step4RuleEngine() {
