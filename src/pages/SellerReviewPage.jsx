@@ -103,11 +103,18 @@ export default function SellerReviewPage() {
   const [draftValues, setDraftValues] = useState({});
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [unsavedNotice, setUnsavedNotice] = useState(null);
 
   useEffect(() => {
     loadQueue({ status: "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Reset attribute sub-filter when switching to a different listing
+  useEffect(() => {
+    setAttributeFilter("all");
+    setUnsavedNotice(null);
+  }, [selectedListingId]);
 
   // Sync draft form values whenever active listing reviewDetails updates
   useEffect(() => {
@@ -131,7 +138,20 @@ export default function SellerReviewPage() {
       }
     }
     setDraftValues(nextDrafts);
+    setUnsavedNotice(null);
   }, [reviewDetails]);
+
+  // Allow closing modals with Escape key
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && !submittingDecision) {
+        if (approvalSummary) setApprovalSummary(null);
+        if (rejectModalOpen) setRejectModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [approvalSummary, rejectModalOpen, submittingDecision, setApprovalSummary]);
 
   const filteredQueue = useMemo(() => {
     if (!searchQuery.trim()) return queue;
@@ -156,6 +176,20 @@ export default function SellerReviewPage() {
     ).length;
   }, [reviewDetails]);
 
+  // Track any edited fields that haven't been saved yet
+  const dirtyFields = useMemo(() => {
+    return (reviewDetails?.fields || []).filter((f) => {
+      const currentDraft = draftValues[f.field] ?? "";
+      const normalizedCurrent =
+        f.controlType === "list_text" && Array.isArray(f.currentValue)
+          ? f.currentValue.join("\n")
+          : f.currentValue === null || f.currentValue === undefined
+          ? ""
+          : String(f.currentValue);
+      return currentDraft !== normalizedCurrent;
+    });
+  }, [reviewDetails, draftValues]);
+
   const visibleFields = useMemo(() => {
     const fields = reviewDetails?.fields || [];
     if (attributeFilter === "attention") {
@@ -174,6 +208,7 @@ export default function SellerReviewPage() {
   };
 
   const handleDraftChange = (fieldKey, value) => {
+    setUnsavedNotice(null);
     setDraftValues((prev) => ({ ...prev, [fieldKey]: value }));
   };
 
@@ -201,6 +236,7 @@ export default function SellerReviewPage() {
 
   const handleSaveSingleField = async (fieldObj) => {
     if (!reviewDetails?.listingId) return;
+    setUnsavedNotice(null);
     const typedValue = coerceFieldValue(fieldObj, draftValues[fieldObj.field]);
     await saveFieldEdit({
       listingId: reviewDetails.listingId,
@@ -212,6 +248,14 @@ export default function SellerReviewPage() {
 
   const handleOpenApprovalModal = async () => {
     if (!reviewDetails?.listingId) return;
+    if (dirtyFields.length > 0) {
+      const names = dirtyFields.map((f) => f.label).join(", ");
+      setUnsavedNotice(
+        `Please save your unsaved edit(s) first (${names}) before opening the approval summary.`
+      );
+      return;
+    }
+    setUnsavedNotice(null);
     await fetchApprovalSummary(reviewDetails.listingId);
   };
 
@@ -502,11 +546,18 @@ export default function SellerReviewPage() {
                   </div>
                 </div>
 
-                {/* Action Error Alert */}
+                {/* Action / Unsaved Edit Alerts */}
                 {actionError && (
                   <div className="rev-banner rev-banner--error" role="alert">
                     <AlertCircle size={16} />
                     <span className="rev-banner-text">{actionError}</span>
+                  </div>
+                )}
+
+                {unsavedNotice && (
+                  <div className="rev-banner rev-banner--warn" role="alert">
+                    <AlertTriangle size={16} />
+                    <span className="rev-banner-text">{unsavedNotice}</span>
                   </div>
                 )}
 
@@ -584,6 +635,11 @@ export default function SellerReviewPage() {
                                     Seller Edited
                                   </span>
                                 )}
+                                {isDirty && (
+                                  <span className="rev-unsaved-tag">
+                                    Unsaved
+                                  </span>
+                                )}
                               </div>
                               <StatusBadge badge={f.statusBadge} />
                             </div>
@@ -648,7 +704,7 @@ export default function SellerReviewPage() {
                               ) : f.controlType === "textarea" ||
                                 f.controlType === "list_text" ? (
                                 <textarea
-                                  rows={f.controlType === "list_text" ? 3 : 2}
+                                  rows={f.controlType === "list_text" ? 2 : 2}
                                   value={currentDraft}
                                   onChange={(e) =>
                                     handleDraftChange(f.field, e.target.value)
@@ -737,16 +793,22 @@ export default function SellerReviewPage() {
                   </div>
                 )}
 
-                {/* Bottom Explicit Seller Decision Bar (FR-REV-006, FR-REV-007, AMZ-REV-01) */}
+                {/* Sticky Bottom Explicit Seller Decision Bar */}
                 <div className="rev-decision-bar">
                   <button
                     type="button"
                     className="rev-btn-reject"
-                    disabled={submittingDecision}
+                    disabled={
+                      submittingDecision || reviewDetails.status === "REJECTED"
+                    }
                     onClick={() => setRejectModalOpen(true)}
                   >
                     <ThumbsDown size={15} />
-                    <span>Reject Listing</span>
+                    <span>
+                      {reviewDetails.status === "REJECTED"
+                        ? "Listing Rejected"
+                        : "Reject Listing"}
+                    </span>
                   </button>
 
                   <button
@@ -800,15 +862,18 @@ export default function SellerReviewPage() {
         />
       </div>
 
-      {/* FR-REV-008: Final Pre-Approval Summary Confirmation Modal */}
+      {/* FR-REV-008: Final Pre-Approval Summary Confirmation Modal (Viewport-Constrained & Scrollable) */}
       {approvalSummary && (
         <div
           className="rev-modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-labelledby="rev-modal-title"
+          onClick={() => {
+            if (!submittingDecision) setApprovalSummary(null);
+          }}
         >
-          <div className="rev-modal">
+          <div className="rev-modal" onClick={(e) => e.stopPropagation()}>
             <div className="rev-modal-head">
               <div>
                 <p className="rev-caps">FINAL PRE-APPROVAL SUMMARY (FR-REV-008)</p>
@@ -819,51 +884,54 @@ export default function SellerReviewPage() {
               <button
                 type="button"
                 className="rev-icon-close"
+                disabled={submittingDecision}
                 onClick={() => setApprovalSummary(null)}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="rev-modal-product">
-              {approvalSummary.imageUrl && (
-                <img
-                  src={approvalSummary.imageUrl}
-                  alt={approvalSummary.sku}
-                  className="rev-modal-img"
-                />
-              )}
-              <div>
-                <p className="rev-modal-sku">
-                  SKU: <code>{approvalSummary.sku}</code> · Marketplace:{" "}
-                  <code>{approvalSummary.marketplaceId}</code>
-                </p>
-                <p className="rev-modal-ver">
-                  Product Version:{" "}
-                  <strong>{approvalSummary.productVersion}</strong> · Seller
-                  Edits Applied:{" "}
-                  <strong>{approvalSummary.totalSellerEditsApplied}</strong>
-                </p>
-              </div>
-            </div>
-
-            <div className="rev-summary-table">
-              {(approvalSummary.keyValues || []).map((kv) => (
-                <div key={kv.field} className="rev-summary-row">
-                  <span className="rev-summary-lbl">{kv.label}</span>
-                  <strong className="rev-summary-val">
-                    {formatDisplayValue(kv.value)}
-                  </strong>
+            <div className="rev-modal-body">
+              <div className="rev-modal-product">
+                {approvalSummary.imageUrl && (
+                  <img
+                    src={approvalSummary.imageUrl}
+                    alt={approvalSummary.sku}
+                    className="rev-modal-img"
+                  />
+                )}
+                <div>
+                  <p className="rev-modal-sku">
+                    SKU: <code>{approvalSummary.sku}</code> · Marketplace:{" "}
+                    <code>{approvalSummary.marketplaceId}</code>
+                  </p>
+                  <p className="rev-modal-ver">
+                    Product Version:{" "}
+                    <strong>{approvalSummary.productVersion}</strong> · Seller
+                    Edits Applied:{" "}
+                    <strong>{approvalSummary.totalSellerEditsApplied}</strong>
+                  </p>
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <p className="rev-modal-note">
-              By confirming, your user ID, timestamp, and product version{" "}
-              <code>{approvalSummary.productVersion}</code> will be recorded in
-              the audit trail and this listing will be unlocked for Amazon
-              submission.
-            </p>
+              <div className="rev-summary-table">
+                {(approvalSummary.keyValues || []).map((kv) => (
+                  <div key={kv.field} className="rev-summary-row">
+                    <span className="rev-summary-lbl">{kv.label}</span>
+                    <strong className="rev-summary-val">
+                      {formatDisplayValue(kv.value)}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+
+              <p className="rev-modal-note">
+                By confirming, your user ID, timestamp, and product version{" "}
+                <code>{approvalSummary.productVersion}</code> will be recorded in
+                the audit trail and this listing will be unlocked for Amazon
+                submission.
+              </p>
+            </div>
 
             <div className="rev-modal-actions">
               <button
@@ -903,8 +971,15 @@ export default function SellerReviewPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="rev-reject-title"
+          onClick={() => {
+            if (!submittingDecision) setRejectModalOpen(false);
+          }}
         >
-          <form className="rev-modal" onSubmit={handleConfirmReject}>
+          <form
+            className="rev-modal"
+            onSubmit={handleConfirmReject}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="rev-modal-head">
               <div>
                 <p className="rev-caps">HOLD FROM AMAZON SUBMISSION</p>
@@ -913,20 +988,23 @@ export default function SellerReviewPage() {
               <button
                 type="button"
                 className="rev-icon-close"
+                disabled={submittingDecision}
                 onClick={() => setRejectModalOpen(false)}
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="rev-field">
-              <label>Rejection Reason (optional)</label>
-              <textarea
-                rows={3}
-                value={rejectionReason}
-                onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Need updated supplier product photos before publishing..."
-              />
+            <div className="rev-modal-body">
+              <div className="rev-field">
+                <label>Rejection Reason (optional)</label>
+                <textarea
+                  rows={3}
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  placeholder="e.g. Need updated supplier product photos before publishing..."
+                />
+              </div>
             </div>
 
             <div className="rev-modal-actions">

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
@@ -14,13 +14,12 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Save,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Unlock,
+  Wrench,
 } from "lucide-react";
 import {
   AppShell,
@@ -38,49 +37,21 @@ const STATUS_TABS = [
   { id: "TRANSFORMED", label: "Pending" },
 ];
 
-const PRODUCT_TYPE_OPTIONS = [
-  "DEFAULT",
-  "SHIRT",
-  "SHOES",
-  "ELECTRONICS",
-  "HEADPHONES",
-  "BACKPACK",
-  "LAMP",
-  "WATCH_BAND",
-  "WEARABLE_COMPUTER",
-];
-
-const CONDITION_OPTIONS = [
-  "new_new",
-  "used_like_new",
-  "used_very_good",
-  "used_good",
-  "refurbished",
-];
-
-const POWER_SOURCE_OPTIONS = [
-  "",
-  "battery_powered",
-  "corded_electric",
-  "usb_powered",
-  "manual",
-];
-
-function ensureValidImageExt(url) {
-  const trimmed = String(url || "").trim();
-  if (!trimmed) {
-    return "https://images.unsplash.com/photo-1505740420928-5e560c06d30e.jpg";
+function formatAttributeValue(val) {
+  if (val === undefined || val === null || val === "") return "— (Not provided)";
+  if (typeof val === "boolean") return val ? "Yes (true)" : "No (false)";
+  if (Array.isArray(val)) {
+    return val.length > 0 ? `${val.length} item(s)` : "— (Empty list)";
   }
-  if (/^https?:\/\/.+\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(trimmed)) {
-    return trimmed;
-  }
-  const [base, query] = trimmed.split("?");
-  const cleanBase = base.replace(/\/+$/, "");
-  return query ? `${cleanBase}.jpg?${query}` : `${cleanBase}.jpg`;
+  if (typeof val === "object") return JSON.stringify(val);
+  return String(val);
 }
 
 export default function ValidationPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const inspectorRef = useRef(null);
+
   const {
     metrics,
     listings,
@@ -95,7 +66,6 @@ export default function ValidationPage() {
     loadingOverview,
     runningBatch,
     revalidatingSingle,
-    savingEdit,
     error,
     errorType,
     actionError,
@@ -103,57 +73,84 @@ export default function ValidationPage() {
     loadOverview,
     triggerWorkspaceValidation,
     revalidateSingle,
-    editFieldAndRevalidate,
   } = useValidation();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showPayloadJson, setShowPayloadJson] = useState(false);
 
-  const [formState, setFormState] = useState({
-    productType: "DEFAULT",
-    item_name: "",
-    brand: "",
-    external_product_id: "",
-    standard_price: "",
-    currency: "USD",
-    quantity: "",
-    main_image_url: "",
-    product_description: "",
-    condition_type: "new_new",
-    condition_note: "",
-    bullet_points_text: "",
-    size: "",
-    color: "",
-    material_type: "",
-    outer_material_type: "",
-    department_name: "",
-    model_number: "",
-    manufacturer: "",
-    is_batteries_required: false,
-    battery_type: "",
-    number_of_batteries: "",
-    power_source_type: "",
-    voltage: "",
-  });
-
+  // Sequential load + revalidation so neither the returned item nor other PENDING items stay stuck
   useEffect(() => {
     let active = true;
+
     (async () => {
+      const params = new URLSearchParams(location.search);
+      const focusListingId =
+        location.state?.focusListingId || params.get("listingId");
+      const focusProductId =
+        location.state?.focusProductId || params.get("productId");
+      const autoRevalidate = Boolean(
+        location.state?.autoRevalidate || params.get("revalidate") === "1"
+      );
+
+      setStatusFilter("");
       const res = await loadOverview({ status: "" });
       if (!active) return;
+
+      const freshListings = res?.listings || [];
+      let matchedId = null;
+
+      if (focusListingId || focusProductId) {
+        const matched = freshListings.find((item) => {
+          const itemListingId = String(item._id || item.listingId || "");
+          const itemProductId = String(item.productId || "");
+          return (
+            (focusListingId && itemListingId === String(focusListingId)) ||
+            (focusProductId && itemProductId === String(focusProductId))
+          );
+        });
+
+        if (matched) {
+          matchedId = matched._id || matched.listingId;
+          setSelectedListingId(matchedId);
+
+          if (autoRevalidate && matchedId) {
+            await revalidateSingle(matchedId);
+            if (!active) return;
+          }
+        }
+      }
+
+      // Validate any remaining PENDING (TRANSFORMED) listings so previously ready/ready-to-pass items don't stay stuck
+      const hasOtherPending = freshListings.some((item) => {
+        const id = String(item._id || item.listingId || "");
+        if (matchedId && id === String(matchedId)) return false;
+        return item.status === "TRANSFORMED";
+      });
+
       if (
-        res.metrics?.pendingValidation > 0 &&
-        res.metrics?.readyForReview === 0 &&
-        res.metrics?.validationFailed === 0
+        hasOtherPending ||
+        (!matchedId && (res?.metrics?.pendingValidation ?? 0) > 0)
       ) {
         await triggerWorkspaceValidation();
+        if (!active) return;
+      }
+
+      if (matchedId) {
+        setSelectedListingId(matchedId);
+        window.setTimeout(() => {
+          inspectorRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }, 120);
       }
     })();
+
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [location.key]);
 
   const activeListing = useMemo(() => {
     return (
@@ -162,40 +159,6 @@ export default function ValidationPage() {
       ) || null
     );
   }, [listings, selectedListingId]);
-
-  useEffect(() => {
-    if (!activeListing) return;
-    const p = activeListing.candidatePayload || {};
-    setFormState({
-      productType: activeListing.productType || "DEFAULT",
-      item_name: p.item_name ?? "",
-      brand: p.brand ?? "",
-      external_product_id: p.external_product_id ?? "",
-      standard_price: p.standard_price ?? "",
-      currency: p.currency || "USD",
-      quantity: p.quantity ?? 0,
-      main_image_url: p.main_image_url ?? "",
-      product_description: p.product_description ?? "",
-      condition_type: p.condition_type || "new_new",
-      condition_note: p.condition_note ?? "",
-      bullet_points_text: Array.isArray(p.bullet_points)
-        ? p.bullet_points.join("\n")
-        : "",
-      size: p.size ?? "",
-      color: p.color ?? "",
-      material_type: p.material_type ?? "",
-      outer_material_type: p.outer_material_type ?? "",
-      department_name: p.department_name ?? "",
-      model_number: p.model_number ?? "",
-      manufacturer: p.manufacturer ?? "",
-      is_batteries_required:
-        p.is_batteries_required === true || p.is_batteries_required === "true",
-      battery_type: p.battery_type ?? "",
-      number_of_batteries: p.number_of_batteries ?? "",
-      power_source_type: p.power_source_type ?? "",
-      voltage: p.voltage ?? "",
-    });
-  }, [activeListing]);
 
   const filteredListings = useMemo(() => {
     if (!searchQuery.trim()) return listings;
@@ -217,94 +180,47 @@ export default function ValidationPage() {
     loadOverview({ status: nextStatus });
   };
 
-  const handleFieldChange = (field, value) => {
-    setFormState((prev) => ({ ...prev, [field]: value }));
-  };
+  const latestReport = activeListing?.latestValidationId || null;
+  const localIssues = latestReport?.localIssues || [];
+  const amazonIssues = latestReport?.amazonIssues || [];
+  const allIssues = [...localIssues, ...amazonIssues];
+  const blockingIssuesCount = allIssues.filter(
+    (iss) => iss.severity === "error"
+  ).length;
 
-  const buildPayloadFromForm = (overrides = {}) => {
-    const merged = { ...formState, ...overrides };
-    const bulletPoints = merged.bullet_points_text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    const parsedPrice = parseFloat(merged.standard_price);
-    const parsedQty = parseInt(merged.quantity, 10);
-
-    return {
-      productType: merged.productType,
-      updatedFields: {
-        item_name: merged.item_name.trim(),
-        brand: merged.brand.trim(),
-        external_product_id: merged.external_product_id.trim(),
-        standard_price: Number.isNaN(parsedPrice)
-          ? merged.standard_price
-          : parsedPrice,
-        currency: merged.currency.trim().toUpperCase(),
-        quantity: Number.isNaN(parsedQty) ? merged.quantity : parsedQty,
-        main_image_url: merged.main_image_url.trim(),
-        product_description: merged.product_description.trim(),
-        condition_type: merged.condition_type,
-        condition_note: merged.condition_note.trim(),
-        bullet_points: bulletPoints,
-        size: merged.size.trim(),
-        color: merged.color.trim(),
-        material_type: merged.material_type.trim(),
-        outer_material_type: merged.outer_material_type.trim(),
-        department_name: merged.department_name.trim(),
-        model_number: merged.model_number.trim(),
-        manufacturer: merged.manufacturer.trim(),
-        is_batteries_required: Boolean(merged.is_batteries_required),
-        battery_type: merged.battery_type.trim(),
-        number_of_batteries: merged.number_of_batteries
-          ? Number(merged.number_of_batteries) || merged.number_of_batteries
-          : "",
-        power_source_type: merged.power_source_type.trim(),
-        voltage: merged.voltage.trim(),
-      },
-    };
-  };
-
-  const handleSaveAndRevalidate = async (e) => {
-    e.preventDefault();
-    if (!activeListing) return;
-    const listingId = activeListing._id || activeListing.listingId;
-    const { updatedFields, productType } = buildPayloadFromForm();
-    await editFieldAndRevalidate({ listingId, updatedFields, productType });
-  };
-
-  // 1-Click Suggested Fix for common schema issues
-  const handleQuickFixIssue = async (issue) => {
-    if (!activeListing) return;
-    const listingId = activeListing._id || activeListing.listingId;
-    const overrides = {};
-
-    if (issue.field === "main_image_url") {
-      overrides.main_image_url = ensureValidImageExt(formState.main_image_url);
-    } else if (issue.ruleCode === "COND_BRANDED_GTIN") {
-      overrides.brand = "Generic";
-    } else if (issue.field === "currency") {
-      overrides.currency = "USD";
-    } else if (issue.field === "bullet_points") {
-      const existing = formState.bullet_points_text
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      while (existing.length < 3) {
-        existing.push(
-          `Durable premium quality ${
-            formState.item_name || "product"
-          } engineered for everyday performance.`
-        );
-      }
-      overrides.bullet_points_text = existing.join("\n");
-    } else {
+  // Opens Step 7 (Rule Transformation) directly focused on this exact product & failing attribute
+  const handleFixInRuleTransform = (issueObj = null) => {
+    if (!activeListing) {
+      navigate("/dashboard/transform");
       return;
     }
 
-    setFormState((prev) => ({ ...prev, ...overrides }));
-    const { updatedFields, productType } = buildPayloadFromForm(overrides);
-    await editFieldAndRevalidate({ listingId, updatedFields, productType });
+    const primaryIssue =
+      issueObj ||
+      allIssues.find((iss) => iss.severity === "error") ||
+      allIssues[0] ||
+      null;
+
+    const targetListingId = activeListing._id || activeListing.listingId;
+    const targetProductId = activeListing.productId || targetListingId;
+    const params = new URLSearchParams();
+
+    if (targetProductId) params.set("productId", String(targetProductId));
+    if (targetListingId) params.set("listingId", String(targetListingId));
+    if (primaryIssue?.field) params.set("field", String(primaryIssue.field));
+    params.set("from", "validate");
+
+    navigate(`/dashboard/transform?${params.toString()}`, {
+      state: {
+        focusProductId: targetProductId,
+        focusListingId: targetListingId,
+        focusSku: activeListing.sku,
+        focusField: primaryIssue?.field || null,
+        focusReason: primaryIssue?.reason || null,
+        focusSuggestedFix: primaryIssue?.suggestedFix || null,
+        fromValidation: true,
+      },
+    });
   };
 
   const handleNextListing = () => {
@@ -316,11 +232,6 @@ export default function ValidationPage() {
     setSelectedListingId(next._id || next.listingId);
   };
 
-  const latestReport = activeListing?.latestValidationId || null;
-  const localIssues = latestReport?.localIssues || [];
-  const amazonIssues = latestReport?.amazonIssues || [];
-  const allIssues = [...localIssues, ...amazonIssues];
-
   const fieldErrorMap = useMemo(() => {
     const map = {};
     for (const issue of allIssues) {
@@ -331,39 +242,58 @@ export default function ValidationPage() {
     return map;
   }, [allIssues]);
 
-  const showGtinField =
-    Boolean(fieldErrorMap.external_product_id) ||
-    (formState.brand.trim() !== "" &&
-      formState.brand.trim().toLowerCase() !== "generic") ||
-    Boolean(formState.external_product_id);
+  const payload = activeListing?.candidatePayload || {};
 
-  const showConditionNote =
-    Boolean(fieldErrorMap.condition_note) ||
-    formState.condition_type !== "new_new" ||
-    Boolean(formState.condition_note);
+  // Read-only attribute summary for diagnostic inspection
+  const inspectedAttributes = useMemo(() => {
+    if (!activeListing) return [];
 
-  const isElectronics =
-    formState.productType.toUpperCase() === "ELECTRONICS" ||
-    Boolean(fieldErrorMap.model_number) ||
-    Boolean(fieldErrorMap.manufacturer) ||
-    Boolean(fieldErrorMap.voltage);
+    const baseAttrs = [
+      { key: "item_name", label: "Product Title (item_name)", value: payload.item_name },
+      { key: "brand", label: "Brand", value: payload.brand },
+      {
+        key: "external_product_id",
+        label: "Barcode / GTIN (external_product_id)",
+        value: payload.external_product_id,
+      },
+      {
+        key: "standard_price",
+        label: "Price & Currency",
+        value:
+          payload.standard_price !== undefined && payload.standard_price !== ""
+            ? `${payload.standard_price} ${payload.currency || "USD"}`
+            : "",
+      },
+      { key: "quantity", label: "Inventory Quantity", value: payload.quantity },
+      { key: "condition_type", label: "Condition", value: payload.condition_type },
+      {
+        key: "main_image_url",
+        label: "Main Image URL",
+        value: payload.main_image_url,
+      },
+      {
+        key: "bullet_points",
+        label: "Bullet Points",
+        value: Array.isArray(payload.bullet_points)
+          ? `${payload.bullet_points.length} bullet(s) populated`
+          : "",
+      },
+    ];
 
-  const showCategoryFields =
-    ["SHIRT", "SHOES", "ELECTRONICS"].includes(
-      formState.productType.toUpperCase()
-    ) ||
-    Boolean(fieldErrorMap.size) ||
-    Boolean(fieldErrorMap.color) ||
-    Boolean(fieldErrorMap.material_type) ||
-    Boolean(fieldErrorMap.outer_material_type) ||
-    Boolean(fieldErrorMap.department_name) ||
-    isElectronics;
+    const knownKeys = new Set(baseAttrs.map((a) => a.key));
+    for (const issue of allIssues) {
+      if (issue.field && !knownKeys.has(issue.field)) {
+        knownKeys.add(issue.field);
+        baseAttrs.push({
+          key: issue.field,
+          label: issue.field,
+          value: payload[issue.field],
+        });
+      }
+    }
 
-  const canQuickFix = (issue) =>
-    issue.field === "main_image_url" ||
-    issue.ruleCode === "COND_BRANDED_GTIN" ||
-    issue.field === "currency" ||
-    issue.field === "bullet_points";
+    return baseAttrs;
+  }, [activeListing, payload, allIssues]);
 
   return (
     <AppShell
@@ -376,7 +306,7 @@ export default function ValidationPage() {
           <div>
             <div className="val-title-row">
               <p className="val-eyebrow">
-                Module 7 · Pre-Approval SP-API Schema &amp; Conditional Gate
+                Module 7 · Automated SP-API Schema &amp; Compliance Checkpoint
               </p>
               <span className="val-schema-pill">
                 <ShieldCheck size={12} />
@@ -384,9 +314,9 @@ export default function ValidationPage() {
               </span>
             </div>
             <p className="val-sub">
-              Enforces mandatory attributes, formats, marketplace currency, and
-              conditional rules. Listings remain locked (
-              <code>canApprove: false</code>) until 0 blocking errors remain.
+              Read-only quality gate verifying Amazon schema rules before Seller
+              Review. Listings stay locked (<code>canApprove: false</code>)
+              until 0 blocking errors remain.
             </p>
           </div>
 
@@ -416,7 +346,7 @@ export default function ValidationPage() {
                 <Play size={15} />
               )}
               <span>
-                {runningBatch ? "Validating..." : "Run Workspace Validation"}
+                {runningBatch ? "Re-Validating..." : "Re-Validate Catalog"}
               </span>
             </button>
           </div>
@@ -497,7 +427,7 @@ export default function ValidationPage() {
               <div>
                 <p className="val-caps">CANDIDATE VALIDATION QUEUE</p>
                 <p className="val-sub">
-                  Select a listing to inspect blocking errors &amp; repair fields
+                  Select a listing to inspect why validation passed or failed
                 </p>
               </div>
               <span className="val-count-tag">
@@ -604,13 +534,14 @@ export default function ValidationPage() {
             )}
           </div>
 
-          {/* RIGHT PANEL: VALIDATION REPORT + INLINE REPAIR EDITOR + AUDIT HISTORY */}
-          <div className="val-card val-inspector-panel">
+          {/* RIGHT PANEL: READ-ONLY VALIDATION REPORT + DIAGNOSTICS + AUDIT HISTORY */}
+          <div ref={inspectorRef} className="val-card val-inspector-panel">
             {!activeListing ? (
               <div className="val-empty">
+                <ShieldCheck size={24} />
                 <p>
-                  Select a listing on the left to inspect its validation
-                  report and fix any blocking issues.
+                  Select a listing on the left to view its schema &amp;
+                  compliance diagnostic report.
                 </p>
               </div>
             ) : (
@@ -619,7 +550,11 @@ export default function ValidationPage() {
                 <div className="val-inspector-head">
                   <div>
                     <div className="val-inspector-title-row">
-                      <strong>{activeListing.sku}</strong>
+                      <strong>
+                        {payload.item_name ||
+                          activeListing.title ||
+                          activeListing.sku}
+                      </strong>
                       <span
                         className={`val-lock-pill ${
                           activeListing.canApprove ? "is-unlocked" : "is-locked"
@@ -637,22 +572,14 @@ export default function ValidationPage() {
                       </span>
                     </div>
                     <small className="val-sub">
-                      Status: <code>{activeListing.status}</code> ·
-                      Marketplace:{" "}
+                      SKU: <code>{activeListing.sku}</code> · Type:{" "}
+                      <code>{activeListing.productType || "DEFAULT"}</code> ·
+                      Status: <code>{activeListing.status}</code> · Marketplace:{" "}
                       <code>{activeListing.marketplaceId || "ATVPDKIKX0DER"}</code>
                     </small>
                   </div>
 
                   <div className="val-head-btns">
-                    <button
-                      type="button"
-                      className="val-btn-ghost"
-                      onClick={() => setShowPayloadJson((v) => !v)}
-                    >
-                      <Code2 size={13} />
-                      <span>{showPayloadJson ? "Hide JSON" : "Payload JSON"}</span>
-                    </button>
-
                     <button
                       type="button"
                       className="val-btn-ghost"
@@ -668,26 +595,20 @@ export default function ValidationPage() {
                       ) : (
                         <RefreshCw size={13} />
                       )}
-                      <span>Re-Check</span>
+                      <span>Re-Validate</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="val-btn-ghost"
+                      onClick={handleNextListing}
+                      disabled={filteredListings.length <= 1}
+                    >
+                      <span>Next</span>
+                      <ArrowRight size={13} />
                     </button>
                   </div>
                 </div>
-
-                {/* Optional Live Candidate Payload JSON View */}
-                {showPayloadJson && (
-                  <pre className="val-json-pre">
-                    {JSON.stringify(
-                      {
-                        status: activeListing.status,
-                        canApprove: activeListing.canApprove,
-                        productType: activeListing.productType,
-                        candidatePayload: activeListing.candidatePayload,
-                      },
-                      null,
-                      2
-                    )}
-                  </pre>
-                )}
 
                 {/* Action / Mutation Error Alert */}
                 {actionError && (
@@ -697,23 +618,54 @@ export default function ValidationPage() {
                   </div>
                 )}
 
-                {/* Gate Passed Banner */}
-                {activeListing.status === "READY_FOR_REVIEW" &&
-                  allIssues.length === 0 && (
-                    <div className="val-banner val-banner--success">
-                      <CheckCircle2 size={16} />
-                      <span>
-                        0 blocking errors &amp; 0 warnings. This listing has
-                        passed all schema and conditional rules.
-                      </span>
+                {/* Gate Status Callout Banner */}
+                {activeListing.status === "VALIDATION_FAILED" ||
+                blockingIssuesCount > 0 ? (
+                  <div className="val-diagnostic-callout is-failed">
+                    <div className="val-diagnostic-copy">
+                      <ShieldAlert size={18} />
+                      <div>
+                        <strong>
+                          Validation Failed — {blockingIssuesCount} Blocking{" "}
+                          {blockingIssuesCount === 1 ? "Error" : "Errors"} Found
+                        </strong>
+                        <p>
+                          No manual edits are required on this screen. Fix the
+                          missing or invalid attributes in{" "}
+                          <strong>Rule Transformation</strong> and return here
+                          to confirm pass status.
+                        </p>
+                      </div>
                     </div>
-                  )}
 
-                {/* Section 1: Local Validation Issues (FR-VAL-002, 003, 004) */}
+                    <button
+                      type="button"
+                      className="val-btn-fix-redirect"
+                      onClick={() => handleFixInRuleTransform()}
+                    >
+                      <Wrench size={14} />
+                      <span>Fix in Rule Transformation</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                ) : activeListing.status === "READY_FOR_REVIEW" &&
+                  allIssues.length === 0 ? (
+                  <div className="val-banner val-banner--success">
+                    <CheckCircle2 size={16} />
+                    <span>
+                      <strong>Gate Passed:</strong> 0 blocking errors &amp; 0
+                      warnings. This listing is unlocked for Step 9 (Seller
+                      Review).
+                    </span>
+                  </div>
+                ) : null}
+
+                {/* Section 1: Local Schema & Conditional Issues (Read-Only Diagnostics) */}
                 {localIssues.length > 0 && (
                   <div className="val-issues-section">
                     <p className="val-caps">
-                      LOCAL SCHEMA &amp; CONDITIONAL ISSUES ({localIssues.length})
+                      SCHEMA &amp; CONDITIONAL FAILURE REASONS (
+                      {localIssues.length})
                     </p>
                     <div className="val-issue-list">
                       {localIssues.map((iss, idx) => (
@@ -743,41 +695,38 @@ export default function ValidationPage() {
                             <span className="val-code-tag">{iss.ruleCode}</span>
                           </div>
 
-                          <p className="val-issue-reason">{iss.reason}</p>
-                          <p className="val-issue-fix">
-                            <strong>Fix:</strong> {iss.suggestedFix}
+                          <p className="val-issue-reason">
+                            <strong>Why it failed:</strong> {iss.reason}
                           </p>
+
+                          {iss.suggestedFix && (
+                            <p className="val-issue-fix">
+                              <strong>How to resolve:</strong>{" "}
+                              {iss.suggestedFix}
+                            </p>
+                          )}
 
                           <div className="val-issue-footer">
                             {Array.isArray(iss.dependentFields) &&
-                              iss.dependentFields.length > 0 && (
-                                <div className="val-deps-row">
-                                  <span>Dependent fields:</span>
-                                  {iss.dependentFields.map((dep) => (
-                                    <code key={dep}>{dep}</code>
-                                  ))}
-                                </div>
-                              )}
-
-                            {canQuickFix(iss) && (
-                              <button
-                                type="button"
-                                className="val-quickfix-btn"
-                                disabled={savingEdit}
-                                onClick={() => handleQuickFixIssue(iss)}
-                              >
-                                <Sparkles size={12} />
-                                <span>
-                                  {iss.ruleCode === "COND_BRANDED_GTIN"
-                                    ? "Apply GTIN-Exempt (Generic)"
-                                    : iss.field === "main_image_url"
-                                    ? "Auto-Format Image URL (.jpg)"
-                                    : iss.field === "currency"
-                                    ? "Set Currency to USD"
-                                    : "Auto-Expand to 3 Bullets"}
-                                </span>
-                              </button>
+                            iss.dependentFields.length > 0 ? (
+                              <div className="val-deps-row">
+                                <span>Related attributes:</span>
+                                {iss.dependentFields.map((dep) => (
+                                  <code key={dep}>{dep}</code>
+                                ))}
+                              </div>
+                            ) : (
+                              <span />
                             )}
+
+                            <button
+                              type="button"
+                              className="val-fix-link-btn"
+                              onClick={() => handleFixInRuleTransform(iss)}
+                            >
+                              <span>Fix in Rule Transformation</span>
+                              <ArrowRight size={13} />
+                            </button>
                           </div>
                         </div>
                       ))}
@@ -785,11 +734,11 @@ export default function ValidationPage() {
                   </div>
                 )}
 
-                {/* Section 2: Amazon SP-API Sandbox Issues (FR-VAL-008) */}
+                {/* Section 2: Amazon SP-API Sandbox Issues (Read-Only Diagnostics) */}
                 {amazonIssues.length > 0 && (
                   <div className="val-issues-section">
                     <p className="val-caps">
-                      AMAZON SP-API SANDBOX CHECKS ({amazonIssues.length})
+                      AMAZON SP-API SANDBOX DIAGNOSTICS ({amazonIssues.length})
                     </p>
                     <div className="val-issue-list">
                       {amazonIssues.map((iss, idx) => (
@@ -806,590 +755,101 @@ export default function ValidationPage() {
                             </div>
                             <span className="val-code-tag">{iss.ruleCode}</span>
                           </div>
-                          <p className="val-issue-reason">{iss.reason}</p>
-                          <p className="val-issue-fix">
-                            <strong>Fix:</strong> {iss.suggestedFix}
+
+                          <p className="val-issue-reason">
+                            <strong>Why it flagged:</strong> {iss.reason}
                           </p>
+
+                          {iss.suggestedFix && (
+                            <p className="val-issue-fix">
+                              <strong>How to resolve:</strong>{" "}
+                              {iss.suggestedFix}
+                            </p>
+                          )}
+
+                          <div className="val-issue-footer">
+                            <span />
+                            <button
+                              type="button"
+                              className="val-fix-link-btn"
+                              onClick={() => handleFixInRuleTransform(iss)}
+                            >
+                              <span>Fix in Rule Transformation</span>
+                              <ArrowRight size={13} />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {/* Section 3: Seller Inline Repair & Auto Dependency Re-Validation Form (FR-VAL-006) */}
-                <form onSubmit={handleSaveAndRevalidate} className="val-form">
-                  <div className="val-form-head">
-                    <span className="val-caps">
-                      CANDIDATE ATTRIBUTES EDITOR (AUTO RE-VALIDATES DEPENDENCIES)
-                    </span>
-                  </div>
-
-                  {/* Product Type & Brand */}
-                  <div className="val-two-col">
-                    <div className="val-field">
-                      <label>productType</label>
-                      <select
-                        value={formState.productType}
-                        onChange={(e) =>
-                          handleFieldChange("productType", e.target.value)
-                        }
-                      >
-                        {!PRODUCT_TYPE_OPTIONS.includes(
-                          formState.productType
-                        ) && (
-                          <option value={formState.productType}>
-                            {formState.productType}
-                          </option>
-                        )}
-                        {PRODUCT_TYPE_OPTIONS.map((pt) => (
-                          <option key={pt} value={pt}>
-                            {pt}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="val-field">
-                      <label>brand *</label>
-                      <input
-                        type="text"
-                        value={formState.brand}
-                        onChange={(e) =>
-                          handleFieldChange("brand", e.target.value)
-                        }
-                        placeholder="Brand name or 'Generic' if GTIN-exempt"
-                        className={fieldErrorMap.brand ? "is-invalid" : ""}
-                      />
-                      {fieldErrorMap.brand && (
-                        <small className="val-field-err">
-                          {fieldErrorMap.brand}
-                        </small>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Conditional GTIN / Barcode (COND_BRANDED_GTIN) */}
-                  {showGtinField && (
-                    <div className="val-field">
-                      <label>
-                        external_product_id (8/12/13/14-digit UPC/EAN/GTIN)
-                      </label>
-                      <input
-                        type="text"
-                        value={formState.external_product_id}
-                        onChange={(e) =>
-                          handleFieldChange(
-                            "external_product_id",
-                            e.target.value
-                          )
-                        }
-                        placeholder="e.g. 012345678905 (or set brand to Generic)"
-                        className={
-                          fieldErrorMap.external_product_id ? "is-invalid" : ""
-                        }
-                      />
-                      {fieldErrorMap.external_product_id && (
-                        <small className="val-field-err">
-                          {fieldErrorMap.external_product_id}
-                        </small>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Item Name */}
-                  <div className="val-field">
-                    <label>item_name *</label>
-                    <input
-                      type="text"
-                      value={formState.item_name}
-                      onChange={(e) =>
-                        handleFieldChange("item_name", e.target.value)
-                      }
-                      className={fieldErrorMap.item_name ? "is-invalid" : ""}
-                    />
-                    {fieldErrorMap.item_name && (
-                      <small className="val-field-err">
-                        {fieldErrorMap.item_name}
-                      </small>
-                    )}
-                  </div>
-
-                  {/* Price, Currency & Quantity */}
-                  <div className="val-three-col">
-                    <div className="val-field">
-                      <label>standard_price *</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={formState.standard_price}
-                        onChange={(e) =>
-                          handleFieldChange("standard_price", e.target.value)
-                        }
-                        className={
-                          fieldErrorMap.standard_price ? "is-invalid" : ""
-                        }
-                      />
-                      {fieldErrorMap.standard_price && (
-                        <small className="val-field-err">
-                          {fieldErrorMap.standard_price}
-                        </small>
-                      )}
-                    </div>
-
-                    <div className="val-field">
-                      <label>currency *</label>
-                      <input
-                        type="text"
-                        maxLength={3}
-                        value={formState.currency}
-                        onChange={(e) =>
-                          handleFieldChange("currency", e.target.value)
-                        }
-                        className={fieldErrorMap.currency ? "is-invalid" : ""}
-                      />
-                      {fieldErrorMap.currency && (
-                        <small className="val-field-err">
-                          {fieldErrorMap.currency}
-                        </small>
-                      )}
-                    </div>
-
-                    <div className="val-field">
-                      <label>quantity *</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={formState.quantity}
-                        onChange={(e) =>
-                          handleFieldChange("quantity", e.target.value)
-                        }
-                        className={fieldErrorMap.quantity ? "is-invalid" : ""}
-                      />
-                      {fieldErrorMap.quantity && (
-                        <small className="val-field-err">
-                          {fieldErrorMap.quantity}
-                        </small>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Main Image URL */}
-                  <div className="val-field">
-                    <label>main_image_url (.jpg, .jpeg, .png, .webp) *</label>
-                    <input
-                      type="text"
-                      value={formState.main_image_url}
-                      onChange={(e) =>
-                        handleFieldChange("main_image_url", e.target.value)
-                      }
-                      placeholder="https://cdn.shopify.com/.../image.jpg"
-                      className={
-                        fieldErrorMap.main_image_url ? "is-invalid" : ""
-                      }
-                    />
-                    {fieldErrorMap.main_image_url && (
-                      <small className="val-field-err">
-                        {fieldErrorMap.main_image_url}
-                      </small>
-                    )}
-                  </div>
-
-                  {/* Product Description */}
-                  <div className="val-field">
-                    <label>product_description (min 20 chars) *</label>
-                    <textarea
-                      rows={3}
-                      value={formState.product_description}
-                      onChange={(e) =>
-                        handleFieldChange("product_description", e.target.value)
-                      }
-                      className={
-                        fieldErrorMap.product_description ? "is-invalid" : ""
-                      }
-                    />
-                    {fieldErrorMap.product_description && (
-                      <small className="val-field-err">
-                        {fieldErrorMap.product_description}
-                      </small>
-                    )}
-                  </div>
-
-                  {/* Condition Type & Conditional Note */}
-                  <div className="val-two-col">
-                    <div className="val-field">
-                      <label>condition_type</label>
-                      <select
-                        value={formState.condition_type}
-                        onChange={(e) =>
-                          handleFieldChange("condition_type", e.target.value)
-                        }
-                        className={
-                          fieldErrorMap.condition_type ? "is-invalid" : ""
-                        }
-                      >
-                        {CONDITION_OPTIONS.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                      {fieldErrorMap.condition_type && (
-                        <small className="val-field-err">
-                          {fieldErrorMap.condition_type}
-                        </small>
-                      )}
-                    </div>
-
-                    {showConditionNote && (
-                      <div className="val-field">
-                        <label>condition_note *</label>
-                        <input
-                          type="text"
-                          value={formState.condition_note}
-                          onChange={(e) =>
-                            handleFieldChange("condition_note", e.target.value)
-                          }
-                          placeholder="Describe physical item condition"
-                          className={
-                            fieldErrorMap.condition_note ? "is-invalid" : ""
-                          }
-                        />
-                        {fieldErrorMap.condition_note && (
-                          <small className="val-field-err">
-                            {fieldErrorMap.condition_note}
-                          </small>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Category-Specific Fields (SHIRT / SHOES / ELECTRONICS) */}
-                  {showCategoryFields && (
-                    <div className="val-two-col">
-                      <div className="val-field">
-                        <label>size</label>
-                        <input
-                          type="text"
-                          value={formState.size}
-                          onChange={(e) =>
-                            handleFieldChange("size", e.target.value)
-                          }
-                          className={fieldErrorMap.size ? "is-invalid" : ""}
-                        />
-                        {fieldErrorMap.size && (
-                          <small className="val-field-err">
-                            {fieldErrorMap.size}
-                          </small>
-                        )}
-                      </div>
-
-                      <div className="val-field">
-                        <label>color</label>
-                        <input
-                          type="text"
-                          value={formState.color}
-                          onChange={(e) =>
-                            handleFieldChange("color", e.target.value)
-                          }
-                          className={fieldErrorMap.color ? "is-invalid" : ""}
-                        />
-                        {fieldErrorMap.color && (
-                          <small className="val-field-err">
-                            {fieldErrorMap.color}
-                          </small>
-                        )}
-                      </div>
-
-                      <div className="val-field">
-                        <label>material_type</label>
-                        <input
-                          type="text"
-                          value={formState.material_type}
-                          onChange={(e) =>
-                            handleFieldChange("material_type", e.target.value)
-                          }
-                          className={
-                            fieldErrorMap.material_type ? "is-invalid" : ""
-                          }
-                        />
-                        {fieldErrorMap.material_type && (
-                          <small className="val-field-err">
-                            {fieldErrorMap.material_type}
-                          </small>
-                        )}
-                      </div>
-
-                      {formState.productType.toUpperCase() === "SHIRT" && (
-                        <div className="val-field">
-                          <label>
-                            department_name (mens, womens, boys, girls,
-                            unisex-adult)
-                          </label>
-                          <input
-                            type="text"
-                            value={formState.department_name}
-                            onChange={(e) =>
-                              handleFieldChange(
-                                "department_name",
-                                e.target.value
-                              )
-                            }
-                            className={
-                              fieldErrorMap.department_name ? "is-invalid" : ""
-                            }
-                          />
-                          {fieldErrorMap.department_name && (
-                            <small className="val-field-err">
-                              {fieldErrorMap.department_name}
-                            </small>
-                          )}
-                        </div>
-                      )}
-
-                      {formState.productType.toUpperCase() === "SHOES" && (
-                        <div className="val-field">
-                          <label>outer_material_type *</label>
-                          <input
-                            type="text"
-                            value={formState.outer_material_type}
-                            onChange={(e) =>
-                              handleFieldChange(
-                                "outer_material_type",
-                                e.target.value
-                              )
-                            }
-                            className={
-                              fieldErrorMap.outer_material_type
-                                ? "is-invalid"
-                                : ""
-                            }
-                          />
-                          {fieldErrorMap.outer_material_type && (
-                            <small className="val-field-err">
-                              {fieldErrorMap.outer_material_type}
-                            </small>
-                          )}
-                        </div>
-                      )}
-
-                      {isElectronics && (
-                        <>
-                          <div className="val-field">
-                            <label>model_number *</label>
-                            <input
-                              type="text"
-                              value={formState.model_number}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  "model_number",
-                                  e.target.value
-                                )
-                              }
-                              className={
-                                fieldErrorMap.model_number ? "is-invalid" : ""
-                              }
-                            />
-                            {fieldErrorMap.model_number && (
-                              <small className="val-field-err">
-                                {fieldErrorMap.model_number}
-                              </small>
-                            )}
-                          </div>
-
-                          <div className="val-field">
-                            <label>manufacturer *</label>
-                            <input
-                              type="text"
-                              value={formState.manufacturer}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  "manufacturer",
-                                  e.target.value
-                                )
-                              }
-                              className={
-                                fieldErrorMap.manufacturer ? "is-invalid" : ""
-                              }
-                            />
-                            {fieldErrorMap.manufacturer && (
-                              <small className="val-field-err">
-                                {fieldErrorMap.manufacturer}
-                              </small>
-                            )}
-                          </div>
-
-                          <div className="val-field">
-                            <label>power_source_type</label>
-                            <select
-                              value={formState.power_source_type}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  "power_source_type",
-                                  e.target.value
-                                )
-                              }
-                            >
-                              {POWER_SOURCE_OPTIONS.map((opt) => (
-                                <option key={opt || "none"} value={opt}>
-                                  {opt || "— Select power source —"}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {(formState.power_source_type ===
-                            "corded_electric" ||
-                            Boolean(fieldErrorMap.voltage)) && (
-                            <div className="val-field">
-                              <label>voltage (required for corded_electric) *</label>
-                              <input
-                                type="text"
-                                value={formState.voltage}
-                                onChange={(e) =>
-                                  handleFieldChange("voltage", e.target.value)
-                                }
-                                placeholder="e.g. 110V or 220V"
-                                className={
-                                  fieldErrorMap.voltage ? "is-invalid" : ""
-                                }
-                              />
-                              {fieldErrorMap.voltage && (
-                                <small className="val-field-err">
-                                  {fieldErrorMap.voltage}
-                                </small>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Bullet Points */}
-                  <div className="val-field">
-                    <label>
-                      bullet_points (1 per line, max 5, recommended 3+)
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={formState.bullet_points_text}
-                      onChange={(e) =>
-                        handleFieldChange("bullet_points_text", e.target.value)
-                      }
-                      placeholder="Enter bullet points (one per line)"
-                      className={
-                        fieldErrorMap.bullet_points ? "is-invalid" : ""
-                      }
-                    />
-                    {fieldErrorMap.bullet_points && (
-                      <small className="val-field-err">
-                        {fieldErrorMap.bullet_points}
-                      </small>
-                    )}
-                  </div>
-
-                  {/* Battery Conditional Trigger (COND_BATTERY_DETAILS) */}
-                  <div className="val-cond-box">
-                    <label className="val-checkbox-row">
-                      <input
-                        type="checkbox"
-                        checked={formState.is_batteries_required}
-                        onChange={(e) =>
-                          handleFieldChange(
-                            "is_batteries_required",
-                            e.target.checked
-                          )
-                        }
-                      />
-                      <span>
-                        <code>is_batteries_required</code> (triggers battery
-                        compliance rules)
+                {/* Section 3: Read-Only Validated Candidate Snapshot */}
+                <div className="val-snapshot-section">
+                  <div className="val-snapshot-head">
+                    <div>
+                      <span className="val-caps">
+                        VALIDATED ATTRIBUTE SNAPSHOT (READ-ONLY)
                       </span>
-                    </label>
-
-                    {(formState.is_batteries_required ||
-                      fieldErrorMap.battery_type ||
-                      fieldErrorMap.number_of_batteries) && (
-                      <div className="val-two-col">
-                        <div className="val-field">
-                          <label>battery_type *</label>
-                          <input
-                            type="text"
-                            value={formState.battery_type}
-                            onChange={(e) =>
-                              handleFieldChange("battery_type", e.target.value)
-                            }
-                            placeholder="e.g. lithium_ion"
-                            className={
-                              fieldErrorMap.battery_type ? "is-invalid" : ""
-                            }
-                          />
-                          {fieldErrorMap.battery_type && (
-                            <small className="val-field-err">
-                              {fieldErrorMap.battery_type}
-                            </small>
-                          )}
-                        </div>
-
-                        <div className="val-field">
-                          <label>number_of_batteries *</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={formState.number_of_batteries}
-                            onChange={(e) =>
-                              handleFieldChange(
-                                "number_of_batteries",
-                                e.target.value
-                              )
-                            }
-                            placeholder="e.g. 1"
-                            className={
-                              fieldErrorMap.number_of_batteries
-                                ? "is-invalid"
-                                : ""
-                            }
-                          />
-                          {fieldErrorMap.number_of_batteries && (
-                            <small className="val-field-err">
-                              {fieldErrorMap.number_of_batteries}
-                            </small>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Form Submit & Next */}
-                  <div className="val-editor-actions">
-                    <button
-                      type="submit"
-                      className="val-btn-save"
-                      disabled={savingEdit}
-                    >
-                      {savingEdit ? (
-                        <Loader2 size={15} className="val-spin" />
-                      ) : (
-                        <Save size={15} />
-                      )}
-                      <span>
-                        {savingEdit
-                          ? "Re-Validating..."
-                          : "Save Fix & Re-Validate"}
-                      </span>
-                    </button>
+                      <p className="val-sub">
+                        Current transformed payload evaluated by the validation
+                        engine
+                      </p>
+                    </div>
 
                     <button
                       type="button"
-                      className="val-btn-next"
-                      onClick={handleNextListing}
-                      disabled={filteredListings.length <= 1}
+                      className="val-btn-ghost"
+                      onClick={() => setShowPayloadJson((v) => !v)}
                     >
-                      <span>Next Listing</span>
-                      <ArrowRight size={15} />
+                      <Code2 size={13} />
+                      <span>
+                        {showPayloadJson ? "Attribute Cards" : "Raw JSON"}
+                      </span>
                     </button>
                   </div>
-                </form>
+
+                  {showPayloadJson ? (
+                    <pre className="val-json-pre">
+                      {JSON.stringify(
+                        {
+                          status: activeListing.status,
+                          canApprove: activeListing.canApprove,
+                          productType: activeListing.productType,
+                          candidatePayload: activeListing.candidatePayload,
+                        },
+                        null,
+                        2
+                      )}
+                    </pre>
+                  ) : (
+                    <div className="val-snapshot-grid">
+                      {inspectedAttributes.map((attr) => {
+                        const hasErr = Boolean(fieldErrorMap[attr.key]);
+                        return (
+                          <div
+                            key={attr.key}
+                            className={`val-snapshot-card ${
+                              hasErr ? "has-issue" : ""
+                            }`}
+                          >
+                            <div className="val-snapshot-card-top">
+                              <small>{attr.label}</small>
+                              {hasErr && (
+                                <span className="val-snapshot-err-pill">
+                                  Invalid / Missing
+                                </span>
+                              )}
+                            </div>
+                            <strong className="truncate">
+                              {formatAttributeValue(attr.value)}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
 
                 {/* Section 4: Validation Audit History (FR-VAL-008) */}
                 <div className="val-history-section">
@@ -1407,10 +867,7 @@ export default function ValidationPage() {
                   ) : (
                     <div className="val-history-list">
                       {reportHistory.map((entry, i) => (
-                        <div
-                          key={entry._id || i}
-                          className="val-history-row"
-                        >
+                        <div key={entry._id || i} className="val-history-row">
                           <span
                             className={`val-badge ${
                               entry.isValid

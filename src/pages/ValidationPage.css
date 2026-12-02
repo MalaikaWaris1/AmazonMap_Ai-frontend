@@ -29,7 +29,6 @@
 
 .val-sub code,
 .val-kpi-card code,
-.val-cond-box code,
 .val-gate-summary code {
   font-size: 11.5px;
   background: #f3f4f6;
@@ -165,6 +164,73 @@
   flex: 1;
 }
 
+/* Diagnostic Callout Banner (Failed Listing -> Jump to Rule Transformation) */
+.val-diagnostic-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+
+.val-diagnostic-callout.is-failed {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #7c2d12;
+}
+
+.val-diagnostic-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.val-diagnostic-copy svg {
+  color: #ea580c;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.val-diagnostic-copy strong {
+  display: block;
+  font-size: 13.5px;
+  color: #9a3412;
+  margin-bottom: 2px;
+}
+
+.val-diagnostic-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #7c2d12;
+}
+
+.val-btn-fix-redirect {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: none;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.val-btn-fix-redirect:hover {
+  background: #1e293b;
+  transform: translateY(-1px);
+}
+
 /* KPI Strip */
 .val-kpi-grid {
   display: grid;
@@ -208,7 +274,7 @@
   align-items: start;
 }
 
-/* Left List Panel — Sticky while right panel scrolls with main page */
+/* Left List Panel */
 .val-list-panel {
   position: sticky;
   top: 16px;
@@ -384,12 +450,12 @@
   color: #4b5563;
 }
 
-/* Right Inspector Panel — No internal scroller, scrolls naturally with page */
+/* Right Inspector Panel */
 .val-inspector-panel {
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 16px;
   min-width: 0;
   overflow: visible;
 }
@@ -415,6 +481,7 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
+  flex-wrap: wrap;
 }
 
 .val-lock-pill {
@@ -447,7 +514,7 @@
   color: #e2e8f0;
   font-size: 12px;
   line-height: 1.45;
-  max-height: 240px;
+  max-height: 260px;
   overflow: auto;
 }
 
@@ -461,16 +528,16 @@
 .val-issue-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .val-issue-card {
-  padding: 11px 13px;
+  padding: 12px 14px;
   border-radius: 10px;
   font-size: 12.5px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .val-issue-card.is-blocking {
@@ -524,6 +591,7 @@
 .val-issue-reason,
 .val-issue-fix {
   margin: 0;
+  line-height: 1.45;
 }
 
 .val-issue-footer {
@@ -533,6 +601,12 @@
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(185, 28, 28, 0.2);
+}
+
+.val-issue-card.is-warning .val-issue-footer {
+  border-top-color: rgba(180, 83, 9, 0.22);
 }
 
 .val-deps-row {
@@ -550,157 +624,97 @@
   font-weight: 600;
 }
 
-.val-quickfix-btn {
+/* Fix in Rule Transformation Link Button */
+.val-fix-link-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 7px;
-  border: 1px solid #d97706;
+  border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #b45309;
-  font-size: 11.5px;
+  color: #0f172a;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.val-quickfix-btn:hover:not(:disabled) {
-  background: #fffbeb;
+.val-fix-link-btn:hover {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
 }
 
-.val-quickfix-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* Form */
-.val-form {
+/* Read-Only Attribute Snapshot */
+.val-snapshot-section {
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
 }
 
-.val-two-col {
+.val-snapshot-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.val-snapshot-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 9px;
 }
 
-.val-three-col {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.val-field {
+.val-snapshot-card {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.val-field label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #374151;
-}
-
-.val-field input,
-.val-field select,
-.val-field textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #0f172a;
-  background: #ffffff;
-  font-family: inherit;
-  outline: none;
-}
-
-.val-field input:focus,
-.val-field select:focus,
-.val-field textarea:focus {
-  border-color: #d97706;
-}
-
-.val-field input.is-invalid,
-.val-field select.is-invalid,
-.val-field textarea.is-invalid {
-  border-color: #dc2626;
+.val-snapshot-card.has-issue {
   background: #fef2f2;
+  border-color: #fecaca;
 }
 
-.val-field-err {
-  font-size: 11.5px;
-  color: #b91c1c;
-  font-weight: 500;
-}
-
-.val-cond-box {
-  padding: 11px 13px;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.val-checkbox-row {
+.val-snapshot-card-top {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #1f2937;
-  cursor: pointer;
-}
-
-.val-editor-actions {
-  padding-top: 12px;
-  border-top: 1px solid #e5e7eb;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.val-btn-save {
-  flex: 1;
-  height: 40px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 9px;
-  background: #d97706;
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  cursor: pointer;
-}
-
-.val-btn-save:hover:not(:disabled) {
-  background: #b45309;
-}
-
-.val-btn-next {
-  height: 40px;
-  padding: 0 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 9px;
-  background: #ffffff;
-  color: #111827;
-  font-size: 13.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  cursor: pointer;
+}
+
+.val-snapshot-card small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.val-snapshot-card.has-issue small {
+  color: #991b1b;
+}
+
+.val-snapshot-err-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.val-snapshot-card strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
 }
 
 /* Audit History */
@@ -803,5 +817,8 @@
   .val-list-panel {
     position: static;
     max-height: none;
+  }
+  .val-snapshot-grid {
+    grid-template-columns: 1fr;
   }
 }

@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Lightbulb,
   Loader2,
-  Pencil,
   RefreshCw,
-  Save,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
 } from "lucide-react";
@@ -22,7 +21,7 @@ import { useDataCleaning } from "../context/DataCleaningContext.jsx";
 import "./CleanPage.css";
 
 const BADGE_FILTERS = [
-  { id: "", label: "All" },
+  { id: "", label: "All Products" },
   { id: "Missing Value Detected", label: "Missing Value" },
   { id: "Normalized", label: "Normalized" },
   { id: "Unchanged", label: "Unchanged" },
@@ -49,7 +48,6 @@ export default function CleanPage() {
     analyzing,
     loadingList,
     loadingCompare,
-    savingEdit,
     error,
     compareError,
     feedback,
@@ -57,22 +55,9 @@ export default function CleanPage() {
     loadProducts,
     loadComparison,
     runCleaningPipeline,
-    saveManualEdits,
   } = useDataCleaning();
 
   const [viewMode, setViewMode] = useState("side-by-side");
-  const [draft, setDraft] = useState({
-    title: "",
-    price: "",
-    brand: "",
-    sku: "",
-    category: "",
-    tags: "",
-    weight: "",
-    inventoryCount: "",
-    description: "",
-  });
-  const [validationMsg, setValidationMsg] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -93,26 +78,6 @@ export default function CleanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    setValidationMsg(null);
-    if (!comparison?.cleanedView) return;
-    const c = comparison.cleanedView;
-    setDraft({
-      title: c.title ?? "",
-      price: c.price !== undefined && c.price !== null ? String(c.price) : "",
-      brand: c.brand ?? "",
-      sku: c.sku ?? "",
-      category: c.category ?? "Uncategorized",
-      tags: c.tags ?? "",
-      weight: c.weight !== undefined && c.weight !== null ? String(c.weight) : "",
-      inventoryCount:
-        c.inventoryCount !== undefined && c.inventoryCount !== null
-          ? String(c.inventoryCount)
-          : "0",
-      description: c.description ?? "",
-    });
-  }, [comparison]);
-
   const handleFilterClick = (nextStatus) => {
     setStatusFilter(nextStatus);
     loadProducts({ status: nextStatus, search: searchQuery, page: 1 });
@@ -129,51 +94,19 @@ export default function CleanPage() {
     loadProducts({ status: statusFilter, search: searchQuery, page: nextPage });
   };
 
-  const handleDraftChange = (field, value) => {
-    setValidationMsg(null);
-    setDraft((prev) => ({ ...prev, [field]: value }));
-  };
+  const currentIndex = products.findIndex(
+    (p) => String(p._id) === String(selectedProductId)
+  );
 
-  const handleSaveAndMarkClean = async (e) => {
-    e.preventDefault();
-    if (!selectedProductId) return;
-
-    const numericPrice = parseFloat(draft.price);
-    if (!draft.title.trim()) {
-      setValidationMsg("Product title cannot be empty.");
-      return;
-    }
-    if (Number.isNaN(numericPrice) || numericPrice <= 0) {
-      setValidationMsg("Please enter a valid price greater than 0.");
-      return;
-    }
-    if (!draft.brand.trim() || draft.brand === "Standard Vendor/Generic") {
-      setValidationMsg("Please enter a valid Brand name before marking clean.");
-      return;
-    }
-    if (!draft.sku.trim()) {
-      setValidationMsg("SKU is required.");
-      return;
-    }
-
-    await saveManualEdits(selectedProductId, {
-      title: draft.title.trim(),
-      price: numericPrice,
-      brand: draft.brand.trim(),
-      sku: draft.sku.trim(),
-      category: draft.category.trim() || "Uncategorized",
-      tags: draft.tags.trim(),
-      weight: draft.weight ? parseFloat(draft.weight) : null,
-      inventoryCount: parseInt(draft.inventoryCount || "0", 10),
-      description: draft.description.trim(),
-    });
+  const handlePrevProduct = () => {
+    if (products.length <= 1) return;
+    const prevIndex =
+      currentIndex <= 0 ? products.length - 1 : currentIndex - 1;
+    loadComparison(products[prevIndex]._id);
   };
 
   const handleNextProduct = () => {
-    if (!products.length) return;
-    const currentIndex = products.findIndex(
-      (p) => String(p._id) === String(selectedProductId)
-    );
+    if (products.length <= 1) return;
     const nextIndex = (currentIndex + 1) % products.length;
     loadComparison(products[nextIndex]._id);
   };
@@ -185,10 +118,100 @@ export default function CleanPage() {
   };
 
   const raw = comparison?.rawView || {};
+  const cleaned = comparison?.cleanedView || {};
+
+  const activeProductSummary =
+    products.find((p) => String(p._id) === String(selectedProductId)) || null;
+
   const isBrandMissing =
-    !draft.brand.trim() || draft.brand === "Standard Vendor/Generic";
+    !cleaned.brand ||
+    !String(cleaned.brand).trim() ||
+    cleaned.brand === "Standard Vendor/Generic";
   const isPriceMissing =
-    Number.isNaN(parseFloat(draft.price)) || parseFloat(draft.price) <= 0;
+    cleaned.price === undefined ||
+    cleaned.price === null ||
+    Number.isNaN(parseFloat(cleaned.price)) ||
+    parseFloat(cleaned.price) <= 0;
+
+  const comparisonRows = [
+    {
+      key: "title",
+      label: "PRODUCT TITLE",
+      rawVal: raw.title,
+      cleanVal: cleaned.title,
+      status:
+        raw.title && cleaned.title && raw.title !== cleaned.title
+          ? "Normalized"
+          : "Verified",
+      tone: "success",
+    },
+    {
+      key: "price",
+      label: "PRICE (USD)",
+      rawVal:
+        raw.price !== undefined && raw.price !== null ? `${raw.price} USD` : null,
+      cleanVal:
+        !isPriceMissing ? `$${Number(cleaned.price).toFixed(2)} USD` : null,
+      status: isPriceMissing ? "Missing Flagged" : "Normalized",
+      tone: isPriceMissing ? "warn" : "success",
+    },
+    {
+      key: "brand",
+      label: "BRAND / VENDOR",
+      rawVal: raw.brand,
+      cleanVal: isBrandMissing ? null : cleaned.brand,
+      status: isBrandMissing ? "Missing Flagged" : "Verified",
+      tone: isBrandMissing ? "warn" : "success",
+    },
+    {
+      key: "sku",
+      label: "SKU IDENTIFIER",
+      rawVal: raw.sku,
+      cleanVal: cleaned.sku,
+      status:
+        raw.sku && cleaned.sku && raw.sku !== cleaned.sku
+          ? "Reconciled"
+          : "Verified",
+      tone: "success",
+    },
+    {
+      key: "category",
+      label: "PRODUCT CATEGORY",
+      rawVal: raw.category,
+      cleanVal: cleaned.category || "Uncategorized",
+      status: "Mapped",
+      tone: "neutral",
+    },
+    {
+      key: "weight",
+      label: `WEIGHT (${(raw.weight_unit || "KG").toUpperCase()}) & STOCK`,
+      rawVal: `${raw.weight ?? 0} ${raw.weight_unit || "kg"} · ${
+        raw.inventoryCount ?? 0
+      } units`,
+      cleanVal: `${cleaned.weight ?? raw.weight ?? 0} ${
+        raw.weight_unit || "kg"
+      } · ${cleaned.inventoryCount ?? raw.inventoryCount ?? 0} units`,
+      status: "Standardized",
+      tone: "neutral",
+    },
+    {
+      key: "tags",
+      label: "CATALOG TAGS",
+      rawVal: raw.tags,
+      cleanVal: cleaned.tags,
+      status: cleaned.tags ? "Sanitized" : "Empty",
+      tone: "neutral",
+    },
+    {
+      key: "description",
+      label: "DESCRIPTION (HTML STRIPPED & SANITIZED)",
+      rawVal: raw.description,
+      cleanVal: cleaned.description,
+      status: "HTML Cleaned",
+      tone: "success",
+      multiline: true,
+    },
+  ];
 
   return (
     <AppShell
@@ -199,14 +222,14 @@ export default function CleanPage() {
         {/* Top Action Header */}
         <div className="cln-top-bar">
           <div>
-            <p className="cln-eyebrow">Module 4 · Normalization &amp; Audit</p>
+            <p className="cln-eyebrow">Module 4 · Automated Normalization &amp; Audit</p>
             <p className="cln-sub">
-              Deep Shopify REST fields extracted, HTML tags stripped, SKUs reconciled, and missing values flagged.
+              Backend pipeline automatically extracts Shopify REST fields, strips HTML markup, reconciles SKUs, and flags missing attributes.
             </p>
           </div>
           <button
             type="button"
-            className="cln-btn-run"
+            className="cln-btn-audit"
             onClick={runCleaningPipeline}
             disabled={analyzing}
           >
@@ -215,7 +238,7 @@ export default function CleanPage() {
             ) : (
               <RefreshCw size={15} />
             )}
-            <span>{analyzing ? "Analyzing Catalog..." : "Re-run Data Audit"}</span>
+            <span>{analyzing ? "Running Audit..." : "Re-run Data Audit"}</span>
           </button>
         </div>
 
@@ -234,8 +257,8 @@ export default function CleanPage() {
             {error.toLowerCase().includes("no products") && (
               <button
                 type="button"
-                className="btn btn-outline cln-banner-btn"
-                onClick={() => navigate("/import")}
+                className="cln-banner-btn"
+                onClick={() => navigate("/dashboard/import")}
               >
                 <ShoppingBag size={14} /> Go to Shopify Import
               </button>
@@ -255,7 +278,7 @@ export default function CleanPage() {
                 {metrics.missingValuesPercent}% of catalog
               </span>
             </div>
-            <div className="cln-mini-bars" aria-hidden="true">
+            <div className="cln-mini-bars cln-mini-bars--amazon" aria-hidden="true">
               {BAR_PATTERNS.missing.map((h, idx) => (
                 <span key={idx} style={{ height: `${h}%` }} />
               ))}
@@ -272,7 +295,7 @@ export default function CleanPage() {
                 {metrics.formattingNormalizedPercent}% of catalog
               </span>
             </div>
-            <div className="cln-mini-bars" aria-hidden="true">
+            <div className="cln-mini-bars cln-mini-bars--shopify" aria-hidden="true">
               {BAR_PATTERNS.normalized.map((h, idx) => (
                 <span key={idx} style={{ height: `${h}%` }} />
               ))}
@@ -289,7 +312,7 @@ export default function CleanPage() {
                 {metrics.skusReconciledPercent}% of catalog
               </span>
             </div>
-            <div className="cln-mini-bars" aria-hidden="true">
+            <div className="cln-mini-bars cln-mini-bars--slate" aria-hidden="true">
               {BAR_PATTERNS.reconciled.map((h, idx) => (
                 <span key={idx} style={{ height: `${h}%` }} />
               ))}
@@ -297,14 +320,16 @@ export default function CleanPage() {
           </div>
         </section>
 
-        {/* Main 2-Column Split View */}
-        <section className="cln-workspace">
-          {/* LEFT PANEL: CLEANING RESULTS */}
+        {/* STACKED WORKSPACE (TOP: CATALOG LIST, BOTTOM: COMPARISON INSPECTOR) */}
+        <section className="cln-stacked-workspace">
+          {/* BLOCK 1 (TOP): CLEANING RESULTS LIST */}
           <div className="cln-card cln-list-panel">
             <div className="cln-list-head">
               <div>
-                <p className="cln-caps">CLEANING RESULTS</p>
-                <p className="cln-sub">Select a product to inspect deep attributes</p>
+                <p className="cln-caps">1 · CATALOG CLEANING RESULTS</p>
+                <p className="cln-sub">
+                  Click any product row to inspect its automated raw-to-cleaned transformation below
+                </p>
               </div>
               <span className="cln-count-tag">{pagination.total} items</span>
             </div>
@@ -331,15 +356,15 @@ export default function CleanPage() {
                   type="text"
                   value={searchQuery}
                   onChange={handleSearchChange}
-                  placeholder="Filter title or SKU..."
+                  placeholder="Search by product title or SKU..."
                 />
               </div>
             </div>
 
             {loadingList || analyzing ? (
               <div className="cln-skel-stack">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} height={64} />
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} height={60} />
                 ))}
               </div>
             ) : products.length === 0 ? (
@@ -391,9 +416,14 @@ export default function CleanPage() {
                         <small>{displaySku}</small>
                       </div>
 
-                      <span className={getBadgeClass(item.cleaningBadge)}>
-                        {item.cleaningBadge || "Unchanged"}
-                      </span>
+                      <div className="cln-row-right">
+                        {isSelected && (
+                          <span className="cln-inspecting-tag">Inspecting</span>
+                        )}
+                        <span className={getBadgeClass(item.cleaningBadge)}>
+                          {item.cleaningBadge || "Unchanged"}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
@@ -404,18 +434,19 @@ export default function CleanPage() {
               <div className="cln-pagination">
                 <button
                   type="button"
-                  className="btn btn-outline"
+                  className="cln-btn-page"
                   disabled={pagination.page <= 1}
                   onClick={() => handlePageChange(pagination.page - 1)}
                 >
                   Previous
                 </button>
                 <span>
-                  Page {pagination.page} of {pagination.totalPages}
+                  Page <strong>{pagination.page}</strong> of{" "}
+                  <strong>{pagination.totalPages}</strong>
                 </span>
                 <button
                   type="button"
-                  className="btn btn-outline"
+                  className="cln-btn-page"
                   disabled={pagination.page >= pagination.totalPages}
                   onClick={() => handlePageChange(pagination.page + 1)}
                 >
@@ -425,24 +456,35 @@ export default function CleanPage() {
             )}
           </div>
 
-          {/* RIGHT PANEL: RAW VS CLEANED EDITOR (ALL DEEP ATTRIBUTES) */}
+          {/* BLOCK 2 (BOTTOM): READ-ONLY AUTOMATED DATA COMPARISON */}
           <div className="cln-card cln-compare-panel">
-            <div className="cln-tip-box">
-              <Lightbulb size={16} className="cln-tip-icon" />
-              <span>
-                You can manually edit any field on the right to resolve warnings
-                before sending to AI mapping.
-              </span>
-            </div>
+            <div className="cln-compare-top">
+              <div className="cln-compare-title-wrap">
+                <span className="cln-caps">
+                  2 · AUTOMATED ATTRIBUTE COMPARISON (READ-ONLY)
+                </span>
+                <h3 className="cln-compare-heading">
+                  {cleaned.title ||
+                    raw.title ||
+                    "Select a product above to inspect attributes"}
+                </h3>
+                {activeProductSummary && (
+                  <div className="cln-compare-meta-row">
+                    <span className="cln-sku-chip">
+                      SKU: {cleaned.sku || raw.sku || "N/A"}
+                    </span>
+                    <span
+                      className={getBadgeClass(
+                        activeProductSummary.cleaningBadge
+                      )}
+                    >
+                      {activeProductSummary.cleaningBadge || "Unchanged"}
+                    </span>
+                  </div>
+                )}
+              </div>
 
-            <div className="cln-compare-head">
-              <span className="cln-caps">
-                {viewMode === "side-by-side"
-                  ? "RAW VS CLEANED (DEEP SHOPIFY FIELDS)"
-                  : "CLEANED VALUES"}
-              </span>
-
-              <div className="cln-view-toggle" role="group">
+              <div className="cln-view-toggle" role="group" aria-label="Comparison view mode">
                 <button
                   type="button"
                   className={viewMode === "side-by-side" ? "is-on" : ""}
@@ -460,17 +502,17 @@ export default function CleanPage() {
               </div>
             </div>
 
+            <div className="cln-auto-note">
+              <ShieldCheck size={16} className="cln-auto-note-icon" />
+              <span>
+                Processed automatically by the backend normalization engine. Any flagged gaps are resolved in Rule Transformation or Seller Review.
+              </span>
+            </div>
+
             {compareError && (
               <div className="cln-inline-alert cln-inline-alert--error">
                 <AlertTriangle size={14} />
                 <span>{compareError}</span>
-              </div>
-            )}
-
-            {validationMsg && (
-              <div className="cln-inline-alert cln-inline-alert--warn">
-                <AlertTriangle size={14} />
-                <span>{validationMsg}</span>
               </div>
             )}
 
@@ -482,295 +524,107 @@ export default function CleanPage() {
               </div>
             ) : !comparison ? (
               <div className="cln-empty">
-                <p>Select a product from the left list to inspect &amp; edit.</p>
+                <p>Select a product from the list above to view its cleaned attributes.</p>
               </div>
             ) : (
-              <form
-                onSubmit={handleSaveAndMarkClean}
-                className="cln-compare-form"
-              >
-                <div className="cln-fields-scroll">
-                  {/* 1. TITLE */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">TITLE</label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.title || <span className="cln-na">N/A</span>}
-                        </div>
-                      )}
-                      <div className="cln-edit-box is-valid">
-                        <input
-                          type="text"
-                          value={draft.title}
-                          onChange={(e) =>
-                            handleDraftChange("title", e.target.value)
-                          }
-                          placeholder="Enter clean product title"
-                        />
-                        <Pencil size={13} className="cln-pencil" />
-                      </div>
+              <>
+                {viewMode === "side-by-side" && (
+                  <div className="cln-col-headers" aria-hidden="true">
+                    <div className="cln-col-head cln-col-head--raw">
+                      <span className="cln-dot cln-dot--shopify" />
+                      Raw Shopify Source
+                    </div>
+                    <div className="cln-col-head cln-col-head--clean">
+                      <span className="cln-dot cln-dot--amazon" />
+                      Cleaned &amp; Normalized Output
                     </div>
                   </div>
+                )}
 
-                  {/* 2. PRICE */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">PRICE (USD)</label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.price !== undefined
-                            ? `${raw.price} usd`
-                            : "N/A"}
-                        </div>
-                      )}
+                <div
+                  className={`cln-fields-grid ${
+                    viewMode === "cleaned-only" ? "is-cleaned-grid" : ""
+                  }`}
+                >
+                  {comparisonRows.map((row) => (
+                    <div key={row.key} className="cln-field-card">
+                      <div className="cln-field-card-head">
+                        <span className="cln-field-label">{row.label}</span>
+                        <span
+                          className={`cln-field-status cln-field-status--${row.tone}`}
+                        >
+                          {row.status}
+                        </span>
+                      </div>
+
                       <div
-                        className={`cln-edit-box ${
-                          isPriceMissing ? "is-warn" : ""
+                        className={`cln-field-pair ${
+                          viewMode === "cleaned-only" ? "is-single" : ""
                         }`}
                       >
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={draft.price}
-                          onChange={(e) =>
-                            handleDraftChange("price", e.target.value)
-                          }
-                          placeholder="0.00"
-                        />
-                        <Pencil size={13} className="cln-pencil" />
-                      </div>
-                    </div>
-                    {isPriceMissing && (
-                      <small className="cln-field-warn">
-                        <AlertTriangle size={12} /> Price missing or zero —
-                        enter a valid retail price
-                      </small>
-                    )}
-                  </div>
+                        {viewMode === "side-by-side" && (
+                          <div
+                            className={`cln-readonly-box cln-readonly-box--raw ${
+                              row.multiline ? "is-multi" : ""
+                            }`}
+                          >
+                            {row.rawVal ? (
+                              row.rawVal
+                            ) : (
+                              <span className="cln-na">Not provided in Shopify</span>
+                            )}
+                          </div>
+                        )}
 
-                  {/* 3. BRAND / VENDOR (From rawShopifyData.vendor) */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">BRAND (VENDOR)</label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.brand ? (
-                            raw.brand
+                        <div
+                          className={`cln-readonly-box cln-readonly-box--clean ${
+                            row.tone === "warn" ? "is-warn" : ""
+                          } ${row.multiline ? "is-multi" : ""}`}
+                        >
+                          {row.cleanVal ? (
+                            row.cleanVal
                           ) : (
-                            <span className="cln-na">N/A</span>
+                            <span className="cln-na-warn">
+                              Missing value — flagged for downstream review
+                            </span>
                           )}
                         </div>
-                      )}
-                      <div
-                        className={`cln-edit-box ${
-                          isBrandMissing ? "is-warn" : ""
-                        }`}
-                      >
-                        <input
-                          type="text"
-                          value={draft.brand}
-                          onChange={(e) =>
-                            handleDraftChange("brand", e.target.value)
-                          }
-                          placeholder="Enter brand name"
-                        />
-                        <Pencil size={13} className="cln-pencil" />
                       </div>
                     </div>
-                    {isBrandMissing && (
-                      <small className="cln-field-warn">
-                        <AlertTriangle size={12} /> Missing value - click to
-                        add/correct brand
-                      </small>
-                    )}
-                  </div>
-
-                  {/* 4. SKU */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">SKU</label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.sku ? raw.sku : <span className="cln-na">N/A</span>}
-                        </div>
-                      )}
-                      <div className="cln-edit-box">
-                        <input
-                          type="text"
-                          value={draft.sku}
-                          onChange={(e) =>
-                            handleDraftChange("sku", e.target.value)
-                          }
-                          placeholder="SKU-0000"
-                        />
-                        <Pencil size={13} className="cln-pencil" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 5. CATEGORY (Deep product_type) */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">CATEGORY</label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.category || (
-                            <span className="cln-na">Uncategorized</span>
-                          )}
-                        </div>
-                      )}
-                      <div className="cln-edit-box">
-                        <input
-                          type="text"
-                          value={draft.category}
-                          onChange={(e) =>
-                            handleDraftChange("category", e.target.value)
-                          }
-                        />
-                        <Pencil size={13} className="cln-pencil" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 6. WEIGHT & INVENTORY (Deep variant fields) */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">
-                      WEIGHT ({raw.weight_unit || "KG"}) &amp; INVENTORY
-                    </label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.weight ?? 0} {raw.weight_unit || "kg"} ·{" "}
-                          {raw.inventoryCount ?? 0} in stock
-                        </div>
-                      )}
-                      <div className="cln-edit-box">
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={draft.weight}
-                          onChange={(e) =>
-                            handleDraftChange("weight", e.target.value)
-                          }
-                          placeholder="Weight"
-                        />
-                        <Pencil size={13} className="cln-pencil" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 7. TAGS (Deep tags field) */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">TAGS</label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box">
-                          {raw.tags || <span className="cln-na">No tags</span>}
-                        </div>
-                      )}
-                      <div className="cln-edit-box">
-                        <input
-                          type="text"
-                          value={draft.tags}
-                          onChange={(e) =>
-                            handleDraftChange("tags", e.target.value)
-                          }
-                          placeholder="tag1, tag2"
-                        />
-                        <Pencil size={13} className="cln-pencil" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 8. DESCRIPTION (Raw HTML vs HTML Stripped) */}
-                  <div className="cln-field-group">
-                    <label className="cln-field-label">
-                      DESCRIPTION (HTML STRIPPED &amp; SANITIZED)
-                    </label>
-                    <div
-                      className={`cln-field-pair ${
-                        viewMode === "cleaned-only" ? "is-single" : ""
-                      }`}
-                    >
-                      {viewMode === "side-by-side" && (
-                        <div className="cln-raw-box cln-raw-box--multi">
-                          {raw.description || (
-                            <span className="cln-na">No description</span>
-                          )}
-                        </div>
-                      )}
-                      <div className="cln-edit-box cln-edit-box--multi">
-                        <textarea
-                          rows={2}
-                          value={draft.description}
-                          onChange={(e) =>
-                            handleDraftChange("description", e.target.value)
-                          }
-                          placeholder="Clean plain-text product description"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
-                {/* Sticky Bottom Save & Next Product Buttons */}
-                <div className="cln-compare-actions">
-                  <button
-                    type="submit"
-                    className="cln-btn-save"
-                    disabled={savingEdit}
-                  >
-                    {savingEdit ? (
-                      <Loader2 size={15} className="cln-spin" />
-                    ) : (
-                      <Save size={15} />
-                    )}
-                    <span>
-                      {savingEdit ? "Saving..." : "Save & Mark Clean"}
-                    </span>
-                  </button>
+                {/* Bottom Interactive Product Stepper */}
+                <div className="cln-inspector-footer">
+                  <span className="cln-inspector-count">
+                    {currentIndex >= 0
+                      ? `Inspecting item ${currentIndex + 1} of ${products.length}`
+                      : `${products.length} items in current view`}
+                  </span>
 
-                  <button
-                    type="button"
-                    className="cln-btn-next"
-                    onClick={handleNextProduct}
-                    disabled={products.length <= 1}
-                  >
-                    <span>Next Product</span>
-                    <ArrowRight size={15} />
-                  </button>
+                  <div className="cln-inspector-nav">
+                    <button
+                      type="button"
+                      className="cln-btn-nav"
+                      onClick={handlePrevProduct}
+                      disabled={products.length <= 1}
+                    >
+                      <ArrowLeft size={15} />
+                      <span>Previous Product</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="cln-btn-nav cln-btn-nav--primary"
+                      onClick={handleNextProduct}
+                      disabled={products.length <= 1}
+                    >
+                      <span>Next Product</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
                 </div>
-              </form>
+              </>
             )}
           </div>
         </section>

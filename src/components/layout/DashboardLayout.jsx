@@ -68,14 +68,20 @@ function Curtain() {
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
+    // Sirf Command Center (/dashboard) par aane par smooth curtain open hoga
+    if (pathname !== "/dashboard") {
+      setPlaying(false);
+      return;
+    }
+
     setPlaying(true);
-    const t = setTimeout(() => setPlaying(false), 820);
+    const t = setTimeout(() => setPlaying(false), 920);
     return () => clearTimeout(t);
   }, [pathname]);
 
   if (!playing) return null;
   return (
-    <div key={pathname} className="curtain">
+    <div key={pathname} className="curtain curtain--brand" aria-hidden="true">
       <div className="curtain-panel curtain-left" />
       <div className="curtain-panel curtain-right" />
     </div>
@@ -242,12 +248,14 @@ function Sidebar() {
               onClick={() => {
                 if (isClickable) navigate(targetPath);
               }}
-              className={`nav-item ${isActive ? "active" : ""} ${isSetupDoneStep ? "completed-locked" : isLocked ? "locked" : ""
-                }`}
+              className={`nav-item ${isActive ? "active" : ""} ${
+                isSetupDoneStep ? "completed-locked" : isLocked ? "locked" : ""
+              }`}
             >
               <span
-                className={`step-num ${isDone ? "done" : ""} ${isActive && !isDone ? "current" : ""
-                  }`}
+                className={`step-num ${isDone ? "done" : ""} ${
+                  isActive && !isDone ? "current" : ""
+                }`}
               >
                 {isDone ? <Check size={14} /> : isLocked ? <Lock size={12} /> : i + 1}
               </span>
@@ -267,8 +275,9 @@ function Sidebar() {
         <button
           type="button"
           onClick={() => navigate("/dashboard/settings?tab=workspace")}
-          className={`nav-item simple ${isSettingsPath && currentTab === "workspace" ? "active" : ""
-            }`}
+          className={`nav-item simple ${
+            isSettingsPath && currentTab === "workspace" ? "active" : ""
+          }`}
         >
           <Store size={15} />
           <span>Workspace &amp; connections</span>
@@ -277,8 +286,9 @@ function Sidebar() {
         <button
           type="button"
           onClick={() => navigate("/dashboard/settings?tab=security")}
-          className={`nav-item simple ${isSettingsPath && currentTab === "security" ? "active" : ""
-            }`}
+          className={`nav-item simple ${
+            isSettingsPath && currentTab === "security" ? "active" : ""
+          }`}
         >
           <Settings size={15} />
           <span>Account &amp; security</span>

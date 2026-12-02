@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
@@ -11,8 +12,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Save,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Wand2,
@@ -23,10 +24,7 @@ import {
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
 import { useAiMapping } from "../context/AiMappingContext.jsx";
-import {
-  MARKETPLACE_ID,
-  VALID_REQUIREMENTS,
-} from "../api/aiMappingService.js";
+import { MARKETPLACE_ID } from "../api/aiMappingService.js";
 import "./MappingPage.css";
 
 const STATUS_FILTERS = [
@@ -49,29 +47,31 @@ const STATUS_META = {
 };
 
 const ISSUE_LABELS = {
-  unparseable_json: "Model returned invalid JSON — retry or fill fields manually",
+  unparseable_json: "Model returned invalid JSON — queued for retry",
   listing_not_object: "Invalid SP-API listing payload",
-  missing_productType: "Product Type is required",
-  bad_requirements: "Invalid listing requirements",
-  missing_attributes: "Attributes object is missing",
-  missing_item_name: "Item Name (Title) is missing",
-  missing_brand: "Brand name is missing",
-  missing_color: "Color attribute is required by Amazon",
-  missing_recommended_browse_nodes: "Amazon Browse Node ID is missing",
-  missing_standard_price: "Standard Price (USD) is missing",
-  missing_size: "Size attribute is required for this item",
-  bad_currency: "Currency must be USD for ATVPDKIKX0DER",
-  price_not_numeric: "Price must be a valid number > 0",
-  browse_node_bad_type: "Browse node must be a numeric or string ID",
-  value_not_string_item_name: "Item Name must be text",
-  value_not_string_brand: "Brand must be text",
-  value_not_string_color: "Color must be text",
-  value_not_string_size: "Size must be text",
-  limited_source_data: "Mapped from limited Shopify fields",
+  missing_productType: "Product Type not resolved from catalog",
+  bad_requirements: "Listing requirements flagged",
+  missing_attributes: "Attributes object incomplete",
+  missing_item_name: "Item Name (Title) missing",
+  missing_brand: "Brand name missing in source catalog",
+  missing_color: "Color attribute required by Amazon schema",
+  missing_recommended_browse_nodes: "Amazon Browse Node ID unresolved",
+  missing_standard_price: "Standard Price (USD) missing",
+  missing_size: "Size attribute required for this category",
+  bad_currency: "Currency normalization required for ATVPDKIKX0DER",
+  price_not_numeric: "Price formatting flagged",
+  browse_node_bad_type: "Browse node ID format flagged",
+  value_not_string_item_name: "Item Name format flagged",
+  value_not_string_brand: "Brand format flagged",
+  value_not_string_color: "Color format flagged",
+  value_not_string_size: "Size format flagged",
+  limited_source_data: "Mapped from limited Shopify attributes",
 };
 
 export default function MappingPage() {
   const navigate = useNavigate();
+  const inspectorRef = useRef(null);
+
   const {
     serviceHealth,
     statusCounts,
@@ -86,7 +86,6 @@ export default function MappingPage() {
     startingJob,
     loadingList,
     loadingDetail,
-    savingListing,
     error,
     detailError,
     feedback,
@@ -95,19 +94,7 @@ export default function MappingPage() {
     loadProducts,
     loadDetail,
     triggerAiMapping,
-    saveAndApproveMapping,
   } = useAiMapping();
-
-  const [formState, setFormState] = useState({
-    productType: "",
-    requirements: "LISTING",
-    item_name: "",
-    brand: "",
-    color: "",
-    size: "",
-    recommended_browse_nodes: "",
-    standard_price: "",
-  });
 
   useEffect(() => {
     let active = true;
@@ -129,30 +116,6 @@ export default function MappingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const listing = detail?.aiMapping?.amazonListing;
-    const shopify = detail?.shopifyView || {};
-    const attrs = listing?.attributes || {};
-
-    setFormState({
-      productType: listing?.productType || "",
-      requirements: listing?.requirements || "LISTING",
-      item_name: attrs.item_name?.[0]?.value ?? shopify.title ?? "",
-      brand: attrs.brand?.[0]?.value ?? shopify.vendor ?? "",
-      color: attrs.color?.[0]?.value ?? "",
-      size: attrs.size?.[0]?.value ?? "",
-      recommended_browse_nodes:
-        attrs.recommended_browse_nodes?.[0]?.value !== undefined
-          ? String(attrs.recommended_browse_nodes[0].value)
-          : "",
-      standard_price:
-        attrs.standard_price?.[0]?.value !== undefined &&
-        attrs.standard_price?.[0]?.value !== ""
-          ? String(attrs.standard_price[0].value)
-          : shopify.variants?.[0]?.price ?? "",
-    });
-  }, [detail]);
-
   const handleFilterChange = (nextStatus) => {
     setStatusFilter(nextStatus);
     loadProducts({ status: nextStatus, search: searchQuery, page: 1 });
@@ -164,81 +127,141 @@ export default function MappingPage() {
     loadProducts({ status: statusFilter, search: val, page: 1 });
   };
 
-  const handleFieldChange = (field, value) => {
-    setFormState((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const buildAmazonListingPayload = () => {
-    const browseNodeVal = /^\d+$/.test(
-      formState.recommended_browse_nodes.trim()
-    )
-      ? Number(formState.recommended_browse_nodes.trim())
-      : formState.recommended_browse_nodes.trim();
-
-    const numericPrice = parseFloat(formState.standard_price);
-    const existingAttrs = detail?.aiMapping?.amazonListing?.attributes || {};
-
-    const attributes = {
-      ...existingAttrs,
-      item_name: [
-        { value: formState.item_name.trim(), marketplace_id: MARKETPLACE_ID },
-      ],
-      brand: [{ value: formState.brand.trim(), marketplace_id: MARKETPLACE_ID }],
-      color: [{ value: formState.color.trim(), marketplace_id: MARKETPLACE_ID }],
-      recommended_browse_nodes: [
-        { value: browseNodeVal, marketplace_id: MARKETPLACE_ID },
-      ],
-      standard_price: [
-        {
-          value: Number.isNaN(numericPrice)
-            ? ""
-            : Number(numericPrice.toFixed(2)),
-          currency: "USD",
-          marketplace_id: MARKETPLACE_ID,
-        },
-      ],
-    };
-
-    if (formState.size.trim()) {
-      attributes.size = [
-        { value: formState.size.trim(), marketplace_id: MARKETPLACE_ID },
-      ];
-    } else {
-      delete attributes.size;
+  const handleSelectProduct = (productId) => {
+    loadDetail(productId);
+    if (inspectorRef.current) {
+      inspectorRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
     }
-
-    return {
-      productType: formState.productType.trim().toUpperCase(),
-      requirements: formState.requirements,
-      attributes,
-    };
   };
 
-  const handleSaveAndApprove = async (e) => {
-    e.preventDefault();
-    if (!selectedProductId) return;
-    const listing = buildAmazonListingPayload();
-    await saveAndApproveMapping(selectedProductId, listing);
+  const currentIdx = products.findIndex(
+    (p) => String(p._id) === String(selectedProductId)
+  );
+
+  const handlePrevProduct = () => {
+    if (products.length <= 1) return;
+    const prevIdx = currentIdx <= 0 ? products.length - 1 : currentIdx - 1;
+    loadDetail(products[prevIdx]._id);
   };
 
   const handleNextProduct = () => {
-    if (!products.length) return;
-    const idx = products.findIndex(
-      (p) => String(p._id) === String(selectedProductId)
-    );
-    const nextIdx = (idx + 1) % products.length;
+    if (products.length <= 1) return;
+    const nextIdx = (currentIdx + 1) % products.length;
     loadDetail(products[nextIdx]._id);
   };
 
   const activeMapping = detail?.aiMapping || {};
+  const listing = activeMapping.amazonListing || {};
+  const shopify = detail?.shopifyView || {};
+  const attrs = listing.attributes || {};
   const activeIssues = activeMapping.issues || [];
   const filledSet = new Set(activeMapping.filledFields || []);
+
+  const activeStatusKey = activeMapping.status || "not_mapped";
+  const activeStatusMeta = STATUS_META[activeStatusKey] || STATUS_META.not_mapped;
+
   const completedCount =
     statusCounts.mapped + statusCounts.approved + statusCounts.needs_review;
   const progressPct =
     statusCounts.total > 0
       ? Math.round((completedCount / statusCounts.total) * 100)
       : 0;
+
+  const itemNameVal = attrs.item_name?.[0]?.value ?? shopify.title ?? "";
+  const brandVal = attrs.brand?.[0]?.value ?? shopify.vendor ?? "";
+  const colorVal = attrs.color?.[0]?.value ?? "";
+  const sizeVal = attrs.size?.[0]?.value ?? "";
+  const browseNodeVal =
+    attrs.recommended_browse_nodes?.[0]?.value !== undefined
+      ? String(attrs.recommended_browse_nodes[0].value)
+      : "";
+  const rawPrice =
+    attrs.standard_price?.[0]?.value !== undefined &&
+    attrs.standard_price?.[0]?.value !== ""
+      ? attrs.standard_price[0].value
+      : shopify.variants?.[0]?.price ?? "";
+  const priceDisplay =
+    rawPrice !== "" && !Number.isNaN(Number(rawPrice))
+      ? `$${Number(rawPrice).toFixed(2)} USD`
+      : "";
+
+  const spApiSchemaRows = [
+    {
+      key: "productType",
+      label: "productType",
+      value: listing.productType || "",
+      sourceTag: "AI INFERRED",
+      tagTone: "ai",
+      missing: activeIssues.includes("missing_productType") || !listing.productType,
+    },
+    {
+      key: "requirements",
+      label: "requirements",
+      value: listing.requirements || "LISTING",
+      sourceTag: "SP-API",
+      tagTone: "neutral",
+      missing: false,
+    },
+    {
+      key: "item_name",
+      label: "attributes.item_name",
+      value: itemNameVal,
+      sourceTag: filledSet.has("item_name") ? "AUTO-FILLED" : "AI MAPPED",
+      tagTone: filledSet.has("item_name") ? "filled" : "ai",
+      missing: activeIssues.includes("missing_item_name") || !itemNameVal,
+    },
+    {
+      key: "brand",
+      label: "attributes.brand",
+      value: brandVal,
+      sourceTag: filledSet.has("brand") ? "AUTO-FILLED" : "AI MAPPED",
+      tagTone: filledSet.has("brand") ? "filled" : "ai",
+      missing: activeIssues.includes("missing_brand") || !brandVal,
+    },
+    {
+      key: "color",
+      label: "attributes.color",
+      value: colorVal,
+      sourceTag: "AI EXTRACTED",
+      tagTone: "ai",
+      missing: activeIssues.includes("missing_color") || !colorVal,
+    },
+    {
+      key: "browse_node",
+      label: "recommended_browse_nodes",
+      value: browseNodeVal,
+      sourceTag: "AI TAXONOMY",
+      tagTone: "ai",
+      missing:
+        activeIssues.includes("missing_recommended_browse_nodes") ||
+        !browseNodeVal,
+    },
+    {
+      key: "standard_price",
+      label: "standard_price (USD)",
+      value: priceDisplay,
+      sourceTag: filledSet.has("standard_price")
+        ? "AUTO-FILLED · USD"
+        : "AI · USD",
+      tagTone: filledSet.has("standard_price") ? "filled" : "ai",
+      missing:
+        activeIssues.includes("missing_standard_price") ||
+        activeIssues.includes("price_not_numeric") ||
+        !priceDisplay,
+    },
+    {
+      key: "size",
+      label: "attributes.size",
+      value: sizeVal || "Not applicable for this item",
+      sourceTag: "OPTIONAL",
+      tagTone: "neutral",
+      missing: activeIssues.includes("missing_size"),
+      isMuted: !sizeVal && !activeIssues.includes("missing_size"),
+    },
+  ];
 
   return (
     <AppShell
@@ -270,7 +293,7 @@ export default function MappingPage() {
               </button>
             </div>
             <p className="map-sub">
-              Maps cleaned Shopify products into Amazon US (
+              Automatically maps cleaned Shopify products into Amazon US (
               <code>{MARKETPLACE_ID}</code>) SP-API schema.
             </p>
           </div>
@@ -307,19 +330,21 @@ export default function MappingPage() {
         </div>
 
         {/* Colab Offline Warning Strip */}
-        {!serviceHealth.checking && !serviceHealth.connected && serviceHealth.error && (
-          <div className="map-banner map-banner--error" role="alert">
-            <AlertTriangle size={16} />
-            <span className="map-banner-text">{serviceHealth.error}</span>
-            <button
-              type="button"
-              className="map-btn-ghost"
-              onClick={checkHealth}
-            >
-              <RotateCcw size={13} /> Retry Health
-            </button>
-          </div>
-        )}
+        {!serviceHealth.checking &&
+          !serviceHealth.connected &&
+          serviceHealth.error && (
+            <div className="map-banner map-banner--error" role="alert">
+              <AlertTriangle size={16} />
+              <span className="map-banner-text">{serviceHealth.error}</span>
+              <button
+                type="button"
+                className="map-btn-ghost"
+                onClick={checkHealth}
+              >
+                <RotateCcw size={13} /> Retry Health
+              </button>
+            </div>
+          )}
 
         {/* Queue Status Summary Strip */}
         <section className="map-card map-status-strip">
@@ -330,7 +355,7 @@ export default function MappingPage() {
             </div>
             <div className="map-stat">
               <span>MAPPED</span>
-              <strong className="txt-success">{statusCounts.mapped}</strong>
+              <strong className="txt-shopify">{statusCounts.mapped}</strong>
             </div>
             <div className="map-stat">
               <span>APPROVED</span>
@@ -338,7 +363,7 @@ export default function MappingPage() {
             </div>
             <div className="map-stat">
               <span>NEEDS REVIEW</span>
-              <strong className="txt-warning">
+              <strong className="txt-amazon">
                 {statusCounts.needs_review}
               </strong>
             </div>
@@ -381,8 +406,8 @@ export default function MappingPage() {
             {error.toLowerCase().includes("import") && (
               <button
                 type="button"
-                className="btn btn-outline"
-                onClick={() => navigate("/import")}
+                className="map-btn-shopify-sm"
+                onClick={() => navigate("/dashboard/import")}
               >
                 <ShoppingBag size={14} /> Go to Shopify Import
               </button>
@@ -390,15 +415,15 @@ export default function MappingPage() {
           </div>
         )}
 
-        {/* Main 2-Column Split Workspace */}
-        <section className="map-workspace">
-          {/* LEFT PANEL: MAPPING QUEUE */}
+        {/* STACKED WORKSPACE (TOP: MAPPING QUEUE, BOTTOM: READ-ONLY SP-API INSPECTOR) */}
+        <section className="map-stacked-workspace">
+          {/* BLOCK 1 (TOP): MAPPING QUEUE (FIXED HEIGHT, NEVER EXPANDS ON CLICK) */}
           <div className="map-card map-list-panel">
             <div className="map-list-head">
               <div>
-                <p className="map-caps">MAPPING QUEUE</p>
+                <p className="map-caps">1 · AI MAPPING QUEUE</p>
                 <p className="map-sub">
-                  Select a product to inspect AI-generated SP-API fields
+                  Select a product below to view its generated Amazon SP-API schema in the inspector
                 </p>
               </div>
               <span className="map-count-tag">{pagination.total} items</span>
@@ -426,15 +451,15 @@ export default function MappingPage() {
                   type="text"
                   value={searchQuery}
                   onChange={handleSearchChange}
-                  placeholder="Filter title or SKU..."
+                  placeholder="Search by title or SKU..."
                 />
               </div>
             </div>
 
             {loadingList ? (
               <div className="map-skel-stack">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} height={64} />
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} height={60} />
                 ))}
               </div>
             ) : products.length === 0 ? (
@@ -459,7 +484,7 @@ export default function MappingPage() {
                         className={`map-product-row ${
                           isSelected ? "is-selected" : ""
                         }`}
-                        onClick={() => loadDetail(item._id)}
+                        onClick={() => handleSelectProduct(item._id)}
                       >
                         {item.imageUrl ? (
                           <img
@@ -475,16 +500,19 @@ export default function MappingPage() {
 
                         <div className="map-product-meta">
                           <strong className="truncate">{item.title}</strong>
-                          <small>
+                          <small className="truncate">
                             {item.sku} · {item.category || "Uncategorized"}
                           </small>
                         </div>
 
                         <div className="map-row-badges">
+                          {isSelected && (
+                            <span className="map-viewing-tag">Selected</span>
+                          )}
                           {issueCount > 0 && (
                             <span className="map-issue-count">
                               {issueCount}{" "}
-                              {issueCount === 1 ? "issue" : "issues"}
+                              {issueCount === 1 ? "flag" : "flags"}
                             </span>
                           )}
                           <span className={`map-pill ${meta.cls}`}>
@@ -499,7 +527,8 @@ export default function MappingPage() {
                 {pagination.totalPages > 1 && (
                   <div className="map-pagination">
                     <span>
-                      Page {pagination.page} of {pagination.totalPages}
+                      Page <strong>{pagination.page}</strong> of{" "}
+                      <strong>{pagination.totalPages}</strong>
                     </span>
                     <div className="map-page-btns">
                       <button
@@ -535,12 +564,12 @@ export default function MappingPage() {
             )}
           </div>
 
-          {/* RIGHT PANEL: SHOPIFY PAYLOAD VS AI AMAZON SP-API OUTPUT */}
-          <div className="map-card map-editor-panel">
+          {/* BLOCK 2 (BOTTOM): DEDICATED READ-ONLY SP-API SCHEMA INSPECTOR */}
+          <div ref={inspectorRef} className="map-card map-inspector-panel">
             {loadingDetail ? (
               <div className="map-skel-stack">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} height={52} />
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} height={54} />
                 ))}
               </div>
             ) : detailError ? (
@@ -551,19 +580,27 @@ export default function MappingPage() {
             ) : !detail ? (
               <div className="map-empty">
                 <p>
-                  Select a product on the left to inspect its AI Amazon mapping.
+                  Select a product from the queue above to inspect its AI-generated Amazon SP-API schema.
                 </p>
               </div>
             ) : (
               <>
-                {/* Source Payload Summary */}
-                <div className="map-source-box">
-                  <div className="map-source-head">
+                {/* Inspector Header */}
+                <div className="map-inspector-head">
+                  <div className="map-inspector-title-block">
                     <span className="map-caps">
-                      SHOPIFY INPUT PAYLOAD (
-                      {activeMapping.sourceQuality || "full"} source)
+                      2 · AI-GENERATED SP-API OUTPUT (READ-ONLY)
                     </span>
-                    <div className="map-source-meta-right">
+                    <h3 className="map-inspector-heading">
+                      {shopify.title || itemNameVal || "Mapped Product"}
+                    </h3>
+                    <div className="map-inspector-pills">
+                      <span className="map-sku-badge">
+                        SKU: {shopify.variants?.[0]?.sku || "—"}
+                      </span>
+                      <span className={`map-pill ${activeStatusMeta.cls}`}>
+                        {activeStatusMeta.label}
+                      </span>
                       {activeMapping.repairedJson && (
                         <span className="map-tag map-tag--filled">
                           JSON Auto-Repaired
@@ -571,35 +608,22 @@ export default function MappingPage() {
                       )}
                       {activeMapping.durationMs > 0 && (
                         <span className="map-latency">
-                          {(activeMapping.durationMs / 1000).toFixed(2)}s
+                          {(activeMapping.durationMs / 1000).toFixed(2)}s inference
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="map-source-grid">
-                    <div>
-                      <small>Shopify_Title</small>
-                      <strong>{detail.shopifyView?.title || "—"}</strong>
-                    </div>
-                    <div>
-                      <small>Shopify_Vendor</small>
-                      <strong>{detail.shopifyView?.vendor || "N/A"}</strong>
-                    </div>
-                    <div>
-                      <small>Shopify_Product_Type</small>
-                      <strong>{detail.shopifyView?.product_type || "—"}</strong>
-                    </div>
-                    <div>
-                      <small>Shopify_SKU / Price</small>
-                      <strong>
-                        {detail.shopifyView?.variants?.[0]?.sku || "—"} · $
-                        {detail.shopifyView?.variants?.[0]?.price || "0"}
-                      </strong>
-                    </div>
-                  </div>
                 </div>
 
-                {/* Failed Product Error Box (from aiMapping.controller.js catch block) */}
+                {/* Read-Only System Note */}
+                <div className="map-auto-note">
+                  <ShieldCheck size={16} className="map-auto-note-icon" />
+                  <span>
+                    Generated automatically by Qwen2.5-7B. No manual editing is required here — any missing fields or seller questions are resolved in the next pipeline stages.
+                  </span>
+                </div>
+
+                {/* Failed Product Error Box */}
                 {activeMapping.status === "failed" && (
                   <div className="map-failed-box">
                     <div className="map-failed-head">
@@ -626,14 +650,13 @@ export default function MappingPage() {
                   </div>
                 )}
 
-                {/* Validation Issues Banner (from postprocess.py) */}
+                {/* Read-Only Schema Flags Notice */}
                 {activeIssues.length > 0 && (
                   <div className="map-issues-box">
                     <div className="map-issues-title">
                       <AlertTriangle size={15} />
                       <strong>
-                        AI Schema Warnings ({activeIssues.length}) — Complete
-                        missing fields below:
+                        Schema Flags ({activeIssues.length}) — Queued for downstream resolution:
                       </strong>
                     </div>
                     <ul>
@@ -644,240 +667,110 @@ export default function MappingPage() {
                   </div>
                 )}
 
-                {/* Editable AI Amazon SP-API Listing Form */}
-                <form onSubmit={handleSaveAndApprove} className="map-form">
-                  <div className="map-form-toolbar">
-                    <span className="map-caps">
-                      AI-GENERATED SP-API SCHEMA ({MARKETPLACE_ID})
-                    </span>
-                  </div>
-
-                  {/* productType & requirements */}
-                  <div className="map-two-col">
-                    <div className="map-field">
-                      <div className="map-field-top">
-                        <label>productType *</label>
-                        <span className="map-tag map-tag--ai">
-                          <Wand2 size={10} /> AI
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        value={formState.productType}
-                        onChange={(e) =>
-                          handleFieldChange("productType", e.target.value)
-                        }
-                        placeholder="e.g. HEADPHONES, SHOES"
-                        className={
-                          activeIssues.includes("missing_productType")
-                            ? "is-invalid"
-                            : ""
-                        }
-                      />
-                    </div>
-
-                    <div className="map-field">
-                      <div className="map-field-top">
-                        <label>requirements *</label>
-                        <span className="map-tag map-tag--ai">SP-API</span>
-                      </div>
-                      <select
-                        value={formState.requirements}
-                        onChange={(e) =>
-                          handleFieldChange("requirements", e.target.value)
-                        }
-                      >
-                        {VALID_REQUIREMENTS.map((req) => (
-                          <option key={req} value={req}>
-                            {req}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* item_name */}
-                  <div className="map-field">
-                    <div className="map-field-top">
-                      <label>attributes.item_name *</label>
-                      <span
-                        className={`map-tag ${
-                          filledSet.has("item_name")
-                            ? "map-tag--filled"
-                            : "map-tag--ai"
-                        }`}
-                      >
-                        {filledSet.has("item_name") ? "AUTO-FILLED" : "AI"}
+                {/* Two-Part Comparison: Shopify Source vs Amazon SP-API Schema */}
+                <div className="map-compare-columns">
+                  {/* Left Sub-Card: Shopify Source Payload */}
+                  <div className="map-source-box">
+                    <div className="map-subcard-head">
+                      <span className="map-dot map-dot--shopify" />
+                      <span className="map-caps">
+                        SHOPIFY INPUT PAYLOAD ({activeMapping.sourceQuality || "full"})
                       </span>
                     </div>
-                    <input
-                      type="text"
-                      value={formState.item_name}
-                      onChange={(e) =>
-                        handleFieldChange("item_name", e.target.value)
-                      }
-                      className={
-                        activeIssues.includes("missing_item_name")
-                          ? "is-invalid"
-                          : ""
-                      }
-                    />
+
+                    <div className="map-source-list">
+                      <div className="map-source-row">
+                        <small>Shopify_Title</small>
+                        <strong>{shopify.title || "—"}</strong>
+                      </div>
+                      <div className="map-source-row">
+                        <small>Shopify_Vendor (Brand)</small>
+                        <strong>{shopify.vendor || "Not provided"}</strong>
+                      </div>
+                      <div className="map-source-row">
+                        <small>Shopify_Product_Type</small>
+                        <strong>{shopify.product_type || "Uncategorized"}</strong>
+                      </div>
+                      <div className="map-source-row">
+                        <small>Shopify_SKU &amp; Price</small>
+                        <strong>
+                          {shopify.variants?.[0]?.sku || "—"} · $
+                          {shopify.variants?.[0]?.price || "0.00"}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* brand & color */}
-                  <div className="map-two-col">
-                    <div className="map-field">
-                      <div className="map-field-top">
-                        <label>attributes.brand *</label>
-                        <span
-                          className={`map-tag ${
-                            filledSet.has("brand")
-                              ? "map-tag--filled"
-                              : "map-tag--ai"
+                  {/* Right Sub-Card: Read-Only Amazon SP-API Output */}
+                  <div className="map-schema-box">
+                    <div className="map-subcard-head">
+                      <span className="map-dot map-dot--amazon" />
+                      <span className="map-caps">
+                        AMAZON SP-API OUTPUT ({MARKETPLACE_ID})
+                      </span>
+                    </div>
+
+                    <div className="map-schema-grid">
+                      {spApiSchemaRows.map((field) => (
+                        <div
+                          key={field.key}
+                          className={`map-schema-item ${
+                            field.missing ? "is-flagged" : ""
                           }`}
                         >
-                          {filledSet.has("brand") ? "AUTO-FILLED" : "AI"}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        value={formState.brand}
-                        onChange={(e) =>
-                          handleFieldChange("brand", e.target.value)
-                        }
-                        placeholder="Enter Amazon Brand"
-                        className={
-                          activeIssues.includes("missing_brand")
-                            ? "is-invalid"
-                            : ""
-                        }
-                      />
-                    </div>
+                          <div className="map-schema-item-top">
+                            <span className="map-schema-label">
+                              {field.label}
+                            </span>
+                            <span
+                              className={`map-tag map-tag--${field.tagTone}`}
+                            >
+                              {field.tagTone === "ai" && <Wand2 size={10} />}
+                              {field.sourceTag}
+                            </span>
+                          </div>
 
-                    <div className="map-field">
-                      <div className="map-field-top">
-                        <label>attributes.color *</label>
-                        <span className="map-tag map-tag--ai">AI</span>
-                      </div>
-                      <input
-                        type="text"
-                        value={formState.color}
-                        onChange={(e) =>
-                          handleFieldChange("color", e.target.value)
-                        }
-                        placeholder="e.g. Matte Black"
-                        className={
-                          activeIssues.includes("missing_color")
-                            ? "is-invalid"
-                            : ""
-                        }
-                      />
+                          <div
+                            className={`map-schema-val ${
+                              field.isMuted ? "is-muted" : ""
+                            }`}
+                          >
+                            {field.value ? (
+                              field.value
+                            ) : (
+                              <span className="map-flagged-text">
+                                Flagged for next stage
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
+                </div>
 
-                  {/* recommended_browse_nodes & standard_price */}
-                  <div className="map-two-col">
-                    <div className="map-field">
-                      <div className="map-field-top">
-                        <label>recommended_browse_nodes *</label>
-                        <span className="map-tag map-tag--ai">AI</span>
-                      </div>
-                      <input
-                        type="text"
-                        value={formState.recommended_browse_nodes}
-                        onChange={(e) =>
-                          handleFieldChange(
-                            "recommended_browse_nodes",
-                            e.target.value
-                          )
-                        }
-                        placeholder="e.g. 172541"
-                        className={
-                          activeIssues.includes(
-                            "missing_recommended_browse_nodes"
-                          )
-                            ? "is-invalid"
-                            : ""
-                        }
-                      />
-                    </div>
+                {/* Bottom Product Stepper */}
+                <div className="map-inspector-footer">
+                  <span className="map-inspector-count">
+                    {currentIdx >= 0
+                      ? `Inspecting item ${currentIdx + 1} of ${products.length}`
+                      : `${products.length} items in queue`}
+                  </span>
 
-                    <div className="map-field">
-                      <div className="map-field-top">
-                        <label>standard_price (USD) *</label>
-                        <span
-                          className={`map-tag ${
-                            filledSet.has("standard_price")
-                              ? "map-tag--filled"
-                              : "map-tag--ai"
-                          }`}
-                        >
-                          {filledSet.has("standard_price")
-                            ? "AUTO-FILLED · USD"
-                            : "AI · USD"}
-                        </span>
-                      </div>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={formState.standard_price}
-                        onChange={(e) =>
-                          handleFieldChange("standard_price", e.target.value)
-                        }
-                        className={
-                          activeIssues.includes("missing_standard_price") ||
-                          activeIssues.includes("price_not_numeric")
-                            ? "is-invalid"
-                            : ""
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  {/* Optional size attribute */}
-                  <div className="map-field">
-                    <div className="map-field-top">
-                      <label>attributes.size (if applicable)</label>
-                      <span className="map-tag map-tag--ai">AI</span>
-                    </div>
-                    <input
-                      type="text"
-                      value={formState.size}
-                      onChange={(e) =>
-                        handleFieldChange("size", e.target.value)
-                      }
-                      placeholder="Leave empty if product has no size"
-                      className={
-                        activeIssues.includes("missing_size")
-                          ? "is-invalid"
-                          : ""
-                      }
-                    />
-                  </div>
-
-                  {/* Actions */}
-                  <div className="map-editor-actions">
+                  <div className="map-inspector-nav">
                     <button
-                      type="submit"
-                      className="map-btn-save"
-                      disabled={savingListing}
+                      type="button"
+                      className="map-btn-nav"
+                      onClick={handlePrevProduct}
+                      disabled={products.length <= 1}
                     >
-                      {savingListing ? (
-                        <Loader2 size={15} className="map-spin" />
-                      ) : (
-                        <Save size={15} />
-                      )}
-                      <span>
-                        {savingListing
-                          ? "Validating..."
-                          : "Save & Approve AI Mapping"}
-                      </span>
+                      <ArrowLeft size={15} />
+                      <span>Previous Product</span>
                     </button>
 
                     <button
                       type="button"
-                      className="map-btn-next"
+                      className="map-btn-nav map-btn-nav--primary"
                       onClick={handleNextProduct}
                       disabled={products.length <= 1}
                     >
@@ -885,7 +778,7 @@ export default function MappingPage() {
                       <ArrowRight size={15} />
                     </button>
                   </div>
-                </form>
+                </div>
               </>
             )}
           </div>

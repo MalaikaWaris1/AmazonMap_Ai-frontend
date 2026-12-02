@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowUpRight,
   CheckCircle2,
   Clock,
   Code2,
@@ -13,7 +12,6 @@ import {
   Loader2,
   PackageCheck,
   RefreshCw,
-  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -140,19 +138,25 @@ export default function PublishPage() {
     [listings, selectedListingId]
   );
 
-  // Automatic polling while active listing is in SUBMITTED or PROCESSING state
+  // Poll active listing first, or any other SUBMITTED/PROCESSING listing from batch submit
   useEffect(() => {
-    if (
-      !activeListing ||
-      !["SUBMITTED", "PROCESSING"].includes(activeListing.status)
-    ) {
-      return undefined;
-    }
+    if (pollingId) return undefined;
+
+    const targetToPoll =
+      activeListing &&
+      ["SUBMITTED", "PROCESSING"].includes(activeListing.status)
+        ? activeListing
+        : listings.find((item) =>
+            ["SUBMITTED", "PROCESSING"].includes(item.status)
+          );
+
+    if (!targetToPoll) return undefined;
+
     const timer = setTimeout(() => {
-      pollStatus(activeListing._id);
+      pollStatus(targetToPoll._id);
     }, 3500);
     return () => clearTimeout(timer);
-  }, [activeListing, pollStatus]);
+  }, [activeListing, listings, pollingId, pollStatus]);
 
   const handleTabChange = (nextStatus) => {
     setStatusFilter(nextStatus);
@@ -163,7 +167,9 @@ export default function PublishPage() {
     const res = await reopenForCorrection(listingId);
     if (res) {
       setTimeout(() => {
-        navigate("/dashboard/validate");
+        navigate(`/dashboard/validate?listingId=${encodeURIComponent(listingId)}`, {
+          state: { focusListingId: listingId },
+        });
       }, 900);
     }
   };
@@ -443,7 +449,7 @@ export default function PublishPage() {
                       </div>
                     )}
 
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div className="pub-hero-title-row">
                         <h3>
                           {activeListing.candidatePayload?.item_name ||
