@@ -1,0 +1,22 @@
+.home-page {
+  width: 100%;
+  overflow-x: clip;
+  isolation: isolate;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Prevent sub-pixel hover flicker & GPU layer flashing on cursor move */
+.home-page a,
+.home-page button,
+.home-page img,
+.home-page svg,
+.home-page [class*="card"],
+.home-page [class*="btn"],
+.home-page [class*="item"],
+.home-page [class*="bento"] {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
+}

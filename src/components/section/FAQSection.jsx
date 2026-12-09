@@ -60,7 +60,7 @@ const FAQSection = () => {
         <div className="faq-left-card">
           <div className="faq-tag">SUPPORT & HELP</div>
           <h2 className="faq-title">
-            Questions? We've Got <span>Answers.</span>
+            Frequently Asked Question <span>Answers.</span>
           </h2>
           <p className="faq-description">
             Get clear answers about our AI-powered Shopify to Amazon pipeline, from catalog cleaning and mapping to schema validation.

@@ -3,10 +3,11 @@
 ================================== */
 .bento-section {
   padding: 64px 20px;
-  background-color: #f9fafb; 
+  background-color: #f9fafb;
   color: #111827;
   position: relative;
   overflow: hidden;
+  overflow-x: clip;
   font-family: 'Inter', sans-serif;
 }
 
@@ -16,13 +17,23 @@
   height: 440px;
   border-radius: 50%;
   filter: blur(120px);
-  opacity: 0.22; 
+  opacity: 0.22;
   z-index: 0;
   pointer-events: none;
+  transform: translate3d(0, 0, 0);
 }
 
-.shopify-glow { background-color: #96bf48; top: -100px; left: -100px; }
-.amazon-glow { background-color: #FF9900; bottom: -100px; right: -100px; }
+.shopify-glow {
+  background-color: #96bf48;
+  top: -100px;
+  left: -100px;
+}
+
+.amazon-glow {
+  background-color: #FF9900;
+  bottom: -100px;
+  right: -100px;
+}
 
 .bento-container {
   max-width: 1180px;
@@ -31,30 +42,53 @@
   z-index: 1;
 }
 
-.bento-header { text-align: center; margin-bottom: 36px; }
-.bento-header h2 { font-size: 32px; font-weight: 800; margin: 0 0 10px 0; color: #111827; }
-.bento-header h2 span { color: #FF9900; }
-.bento-header p { color: #4b5563; font-size: 15px; max-width: 500px; margin: 0 auto; }
+.bento-header {
+  text-align: center;
+  margin-bottom: 36px;
+}
+
+.bento-header h2 {
+  font-size: 32px;
+  font-weight: 800;
+  margin: 0 0 10px 0;
+  color: #111827;
+}
+
+.bento-header h2 span {
+  color: #FF9900;
+}
+
+.bento-header p {
+  color: #4b5563;
+  font-size: 15px;
+  max-width: 500px;
+  margin: 0 auto;
+}
 
 /* ==================================
    Bento Grid Layout (Compact Rows)
 ================================== */
 .bento-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 235px); 
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 235px);
   gap: 18px;
 }
 
-.bento-wide { grid-column: span 2; }
-.bento-tall { grid-row: span 2; }
+.bento-wide {
+  grid-column: span 2;
+}
+
+.bento-tall {
+  grid-row: span 2;
+}
 
 /* ==================================
-   3D Card Styling & Animated Top Border
+   Zero-Flicker GPU Card Styling & Animated Top Border
 ================================== */
 .bento-card {
-  background: #ffffff; 
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 20px;
   padding: 24px 28px;
   display: flex;
@@ -62,11 +96,25 @@
   justify-content: space-between;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03); 
-  perspective: 1000px;
-  transform-style: preserve-3d;
-  transition: transform 0.4s ease, box-shadow 0.4s ease;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
   cursor: pointer;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+
+.bento-cursor-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.bento-card:hover .bento-cursor-spotlight {
+  opacity: 1;
 }
 
 .bento-card::before {
@@ -75,79 +123,111 @@
   top: 0;
   left: 0;
   height: 4px;
-  width: 0;
-  transition: width 0.4s ease-out;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 10;
+  pointer-events: none;
 }
 
-.card-mapping::before, .card-sync::before { background-color: #96bf48; }
-.card-validation::before, .card-rules::before { background-color: #FF9900; }
+.card-mapping::before,
+.card-sync::before {
+  background-color: #96bf48;
+}
+
+.card-validation::before,
+.card-rules::before {
+  background-color: #FF9900;
+}
 
 .bento-card:hover::before {
-  width: 100%;
+  transform: scaleX(1);
 }
 
-.bento-card:hover {
-  transform: translateY(-6px) rotateX(2deg) rotateY(-2deg);
+.card-mapping:hover,
+.card-sync:hover {
+  border-color: rgba(150, 191, 72, 0.35);
+  box-shadow: 0 22px 45px -12px rgba(150, 191, 72, 0.16);
 }
 
-.card-mapping:hover, .card-sync:hover {
-  box-shadow: 0 22px 45px -12px rgba(150, 191, 72, 0.16); 
-}
-
-.card-validation:hover, .card-rules:hover {
-  box-shadow: 0 22px 45px -12px rgba(255, 153, 0, 0.16); 
+.card-validation:hover,
+.card-rules:hover {
+  border-color: rgba(255, 153, 0, 0.35);
+  box-shadow: 0 22px 45px -12px rgba(255, 153, 0, 0.16);
 }
 
 .card-content {
   position: relative;
   z-index: 2;
-  transform: translateZ(20px); 
 }
 
-.card-content h3 { font-size: 20px; font-weight: 700; margin: 0 0 6px 0; color: #1f2937; }
-.card-content p { font-size: 13.5px; color: #6b7280; line-height: 1.45; margin: 0; }
+.card-content h3 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+  color: #1f2937;
+}
+
+.card-content p {
+  font-size: 13.5px;
+  color: #6b7280;
+  line-height: 1.45;
+  margin: 0;
+}
 
 /* ==================================
-   Inside Card 3D Visuals
+   Inside Card Visuals (GPU Stabilized)
 ================================== */
 .card-3d-visual {
   position: relative;
+  z-index: 2;
   width: 100%;
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform-style: preserve-3d;
 }
 
-.float-layer-1 { transform: translateZ(30px); transition: transform 0.4s; }
-.float-layer-2 { transform: translateZ(50px); transition: transform 0.4s; }
+.float-layer-1,
+.float-layer-2 {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-.bento-card:hover .float-layer-1 { transform: translateZ(40px) scale(1.03); }
-.bento-card:hover .float-layer-2 { transform: translateZ(70px) scale(1.05); }
+.bento-card:hover .float-layer-1 {
+  transform: translate3d(0, -2px, 0) scale(1.02);
+}
+
+.bento-card:hover .float-layer-2 {
+  transform: translate3d(0, -3px, 0) scale(1.03);
+}
 
 /* ==================================
-   --- AI Mapping Visual (Original Logos) --- 
+   --- AI Mapping Visual (Original Logos) ---
 ================================== */
-.mapping-nodes { 
-  display: flex; 
-  align-items: center; 
-  gap: 14px; 
-  margin-top: 8px; 
+.mapping-nodes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
 }
 
-.node { 
-  width: 52px; 
-  height: 52px; 
-  border-radius: 14px; 
-  display: flex; 
-  justify-content: center; 
-  align-items: center; 
-  font-weight: 800; 
-  font-size: 16px; 
-  position: relative; 
+.node {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 800;
+  font-size: 16px;
+  position: relative;
   z-index: 2;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .node-brand-img {
@@ -157,65 +237,82 @@
   display: block;
 }
 
-.shopify-node { 
-  background: #f4faeb; 
+.shopify-node {
+  background: #f4faeb;
   border: 1.5px solid rgba(150, 191, 72, 0.45);
-  animation: pulseGreen 2s infinite ease-in-out; 
+  animation: pulseGreen 2.4s infinite ease-in-out;
 }
 
-.amazon-node { 
-  background: #fff8eb; 
+.amazon-node {
+  background: #fff8eb;
   border: 1.5px solid rgba(255, 153, 0, 0.45);
-  animation: pulseOrange 2s infinite ease-in-out 1s; 
+  animation: pulseOrange 2.4s infinite ease-in-out 1.2s;
 }
 
-.ai-node { 
-  background: #232F3E; 
-  color: #FF9900; 
-  border-radius: 50%; 
+.ai-node {
+  background: #232F3E;
+  color: #FF9900;
+  border-radius: 50%;
   gap: 3px;
   font-size: 14px;
-  animation: pulseBlue 2s infinite ease-in-out 0.5s; 
+  animation: pulseBlue 2.4s infinite ease-in-out 0.6s;
 }
 
-.line { 
-  width: 48px; 
-  height: 4px; 
-  background: rgba(0, 0, 0, 0.06); 
-  position: relative; 
-  overflow: hidden; 
-  border-radius: 2px; 
+.line {
+  width: 48px;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.06);
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
 }
 
 .line::after {
-  content: ''; 
-  position: absolute; 
-  top: 0; 
-  left: -100%;
-  width: 50%; 
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
   height: 100%;
   background: linear-gradient(90deg, transparent, #FF9900, transparent);
-  animation: dataTransfer 1.5s infinite linear;
+  animation: dataTransfer 1.6s infinite linear;
+  will-change: transform;
 }
 
 @keyframes dataTransfer {
-  0% { left: -100%; }
-  100% { left: 100%; }
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(250%, 0, 0);
+  }
 }
 
 @keyframes pulseGreen {
-  0%, 100% { box-shadow: 0 5px 15px rgba(150, 191, 72, 0.2); transform: scale(1); }
-  50% { box-shadow: 0 10px 24px rgba(150, 191, 72, 0.45); transform: scale(1.05); }
+  0%, 100% {
+    box-shadow: 0 5px 15px rgba(150, 191, 72, 0.2);
+  }
+  50% {
+    box-shadow: 0 10px 24px rgba(150, 191, 72, 0.42);
+  }
 }
 
 @keyframes pulseBlue {
-  0%, 100% { box-shadow: 0 5px 15px rgba(35, 47, 62, 0.25); transform: scale(1); }
-  50% { box-shadow: 0 10px 26px rgba(255, 153, 0, 0.45); transform: scale(1.08); }
+  0%, 100% {
+    box-shadow: 0 5px 15px rgba(35, 47, 62, 0.25);
+  }
+  50% {
+    box-shadow: 0 10px 26px rgba(255, 153, 0, 0.42);
+  }
 }
 
 @keyframes pulseOrange {
-  0%, 100% { box-shadow: 0 5px 15px rgba(255, 153, 0, 0.2); transform: scale(1); }
-  50% { box-shadow: 0 10px 24px rgba(255, 153, 0, 0.45); transform: scale(1.05); }
+  0%, 100% {
+    box-shadow: 0 5px 15px rgba(255, 153, 0, 0.2);
+  }
+  50% {
+    box-shadow: 0 10px 24px rgba(255, 153, 0, 0.42);
+  }
 }
 
 /* --- Rule Transformation Visual (Shopify -> Rules -> Amazon) --- */
@@ -257,47 +354,58 @@
 
 /* --- Sync Badge Visual --- */
 .sync-badge {
-  background: rgba(39, 201, 63, 0.1); 
-  border: 1px solid #27c93f; 
-  color: #27c93f; 
-  padding: 9px 22px; 
-  border-radius: 50px; 
-  font-weight: 700; 
+  background: rgba(39, 201, 63, 0.1);
+  border: 1px solid #27c93f;
+  color: #27c93f;
+  padding: 9px 22px;
+  border-radius: 50px;
+  font-weight: 700;
   font-size: 13.5px;
-  display: flex; 
-  align-items: center; 
-  gap: 9px; 
+  display: flex;
+  align-items: center;
+  gap: 9px;
   box-shadow: 0 0 20px rgba(39, 201, 63, 0.18);
 }
 
 .live-dot {
-  width: 9px; 
-  height: 9px; 
-  background: #27c93f; 
-  border-radius: 50%; 
+  width: 9px;
+  height: 9px;
+  background: #27c93f;
+  border-radius: 50%;
   animation: pulseBadge 1.5s infinite;
 }
 
 @keyframes pulseBadge {
-  0% { box-shadow: 0 0 0 0 rgba(39, 201, 63, 0.7); }
-  70% { box-shadow: 0 0 0 10px rgba(39, 201, 63, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(39, 201, 63, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(39, 201, 63, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(39, 201, 63, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(39, 201, 63, 0);
+  }
 }
 
 /* ==================================
    Schema Validation Compact Layout
 ================================== */
-.card-validation { padding: 0; }
-.card-validation .card-content { padding: 24px 28px 0 28px; }
+.card-validation {
+  padding: 0;
+}
+
+.card-validation .card-content {
+  padding: 24px 28px 0 28px;
+}
 
 .validation-visual {
   width: 100%;
   display: flex;
-  flex-direction: column; 
-  align-items: center; 
-  justify-content: flex-start; 
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
   padding: 12px 0 18px 0;
-  gap: 10px; 
+  gap: 10px;
 }
 
 .validation-slideshow {
@@ -307,6 +415,8 @@
   border-radius: 12px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.07);
   overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .validation-img {
@@ -318,6 +428,8 @@
   object-fit: cover;
   opacity: 0;
   transition: opacity 0.8s ease-in-out;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .validation-img.active {
@@ -341,19 +453,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: transform 0.3s ease;
+  transition: transform 0.25s ease;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .glass-effect {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.78);
   border: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.025);
 }
 
 .bento-card:hover .validate-box {
-  transform: translateX(6px);
+  transform: translate3d(5px, 0, 0);
 }
 
 .check-icon {
@@ -365,62 +477,143 @@
    Responsive Design
 ================================== */
 @media (max-width: 992px) {
-  .bento-grid { 
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto; 
-    grid-auto-rows: minmax(220px, auto);
-    gap: 18px;
+  .bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(210px, auto);
+    gap: 16px;
   }
-  
-  .bento-wide { grid-column: span 2; }
-  .bento-tall { grid-row: span 1; grid-column: span 2; }
-  
-  .validation-visual { padding-bottom: 20px; }
-  .validation-slideshow { width: 75%; height: 140px; }
-  .validation-stack { width: 75%; }
+
+  .bento-wide {
+    grid-column: span 2;
+  }
+
+  .bento-tall {
+    grid-row: span 1;
+    grid-column: span 2;
+  }
+
+  .validation-visual {
+    padding-bottom: 20px;
+  }
+
+  .validation-slideshow {
+    width: 78%;
+    height: 140px;
+  }
+
+  .validation-stack {
+    width: 78%;
+  }
 }
 
 @media (max-width: 768px) {
-  .bento-section { padding: 48px 15px; }
-  .bento-header h2 { font-size: 26px; }
-  
-  .bento-grid { 
-    grid-template-columns: 1fr;
-    grid-template-rows: auto; 
-    grid-auto-rows: auto;
-  }
-  
-  .bento-wide, .bento-tall { grid-column: span 1; }
-  
-  .bento-card {
-    padding: 22px;
-    min-height: auto;
-    gap: 20px;
-  }
-  
-  .card-validation .card-content {
-    padding: 22px 22px 0 22px;
+  .bento-section {
+    padding: 48px 15px;
   }
 
-  .validation-slideshow { width: 100%; height: 130px; }
-  .validation-stack { width: 100%; margin-bottom: 0; }
+  .bento-header {
+    margin-bottom: 26px;
+  }
+
+  .bento-header h2 {
+    font-size: 26px;
+  }
+
+  .bento-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-auto-rows: auto;
+    gap: 14px;
+  }
+
+  .bento-wide,
+  .bento-tall {
+    grid-column: span 1;
+  }
+
+  .bento-card {
+    padding: 20px;
+    min-height: auto;
+    gap: 18px;
+  }
+
+  .card-validation .card-content {
+    padding: 20px 20px 0 20px;
+  }
+
+  .validation-visual {
+    padding: 10px 20px 20px 20px;
+  }
+
+  .validation-slideshow {
+    width: 100%;
+    height: 130px;
+  }
+
+  .validation-stack {
+    width: 100%;
+    margin-bottom: 0;
+  }
 }
 
 @media (max-width: 480px) {
-  .bento-header h2 { font-size: 23px; }
-  .bento-header p { font-size: 13.5px; }
-  
-  .card-content h3 { font-size: 18px; }
-  .card-content p { font-size: 13px; }
-  
-  .validation-slideshow { height: 105px; }
-  .validate-box { font-size: 11px; padding: 6px 10px; }
-  
-  .node { width: 42px; height: 42px; font-size: 13px; }
-  .node-brand-img { width: 24px; height: 24px; }
-  .line { width: 30px; }
-  
-  .rule-flow-pill { padding: 7px 12px; gap: 7px; }
-  .rule-mini-logo { width: 20px; height: 20px; }
-  .sync-badge { font-size: 12px; padding: 8px 18px; }
+  .bento-section {
+    padding: 40px 12px;
+  }
+
+  .bento-header h2 {
+    font-size: 23px;
+  }
+
+  .bento-header p {
+    font-size: 13.5px;
+  }
+
+  .card-content h3 {
+    font-size: 18px;
+  }
+
+  .card-content p {
+    font-size: 13px;
+  }
+
+  .validation-slideshow {
+    height: 105px;
+  }
+
+  .validate-box {
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+
+  .node {
+    width: 42px;
+    height: 42px;
+    font-size: 13px;
+  }
+
+  .node-brand-img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .line {
+    width: 30px;
+  }
+
+  .rule-flow-pill {
+    padding: 7px 12px;
+    gap: 7px;
+  }
+
+  .rule-mini-logo {
+    width: 20px;
+    height: 20px;
+  }
+
+  .sync-badge {
+    font-size: 12px;
+    padding: 8px 18px;
+  }
 }

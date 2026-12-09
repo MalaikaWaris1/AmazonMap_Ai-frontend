@@ -589,6 +589,7 @@
 .rev-attr-control select,
 .rev-attr-control textarea {
   flex: 1;
+  min-width: 0;
   padding: 7px 10px;
   border: 1.5px solid #cbd5e1;
   border-radius: 8px;
@@ -940,12 +941,263 @@
   }
 }
 
+/* ================= TABLET RESPONSIVE (SIDE-BY-SIDE & COMPACT FIELDS) ================= */
 @media (max-width: 1024px) {
+  .rev-page {
+    gap: 12px;
+  }
+
+  .rev-sub {
+    font-size: 12px;
+  }
+
+  /* Keep Products Queue & Attribute Fields Side-by-Side on Tablets */
+  .rev-workspace {
+    grid-template-columns: minmax(250px, 0.85fr) minmax(0, 1.35fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .rev-list-panel {
+    top: 12px;
+    min-height: 380px;
+    max-height: calc(100vh - 84px);
+    border-radius: 12px;
+  }
+
+  .rev-list-head {
+    padding: 12px 14px 8px;
+  }
+
+  .rev-count-tag {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+
+  .rev-filter-bar {
+    padding: 0 14px 10px;
+    gap: 7px;
+  }
+
+  .rev-filter-pills {
+    gap: 5px;
+  }
+
+  .rev-filter-chip {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .rev-search input {
+    height: 30px;
+    font-size: 12px;
+    padding-left: 29px;
+  }
+
+  .rev-search svg {
+    left: 9px;
+  }
+
+  .rev-product-row {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .rev-thumb,
+  .rev-thumb-placeholder {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+  }
+
+  .rev-product-meta strong {
+    font-size: 12px;
+  }
+
+  .rev-product-meta small {
+    font-size: 10.5px;
+  }
+
+  .rev-status-pill {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+
+  /* Compact Inspector & Fields on Tablet */
+  .rev-inspector-panel {
+    padding: 14px 15px;
+    min-height: 380px;
+    gap: 11px;
+    border-radius: 12px;
+  }
+
+  .rev-product-banner {
+    gap: 10px;
+    padding-bottom: 11px;
+  }
+
+  .rev-hero-img,
+  .rev-hero-placeholder {
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+  }
+
+  .rev-hero-top {
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .rev-hero-top h3 {
+    font-size: 14.5px;
+  }
+
+  .rev-gate-badge {
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+
+  .rev-hero-meta {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .rev-field-cards {
+    gap: 7px;
+  }
+
+  .rev-attr-card {
+    padding: 9px 11px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+
+  .rev-attr-label-group strong {
+    font-size: 12px;
+  }
+
+  .rev-field-badge {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+
+  .rev-provenance-strip {
+    padding: 5px 8px;
+    gap: 4px 12px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+
+  .rev-attr-control {
+    gap: 6px;
+  }
+
+  .rev-attr-control input,
+  .rev-attr-control select,
+  .rev-attr-control textarea {
+    padding: 5px 8px;
+    font-size: 12px;
+    border-radius: 7px;
+    border-width: 1px;
+  }
+
+  .rev-attr-control input,
+  .rev-attr-control select {
+    height: 31px;
+  }
+
+  .rev-attr-control textarea {
+    min-height: 48px;
+  }
+
+  .rev-btn-save-sm {
+    height: 31px;
+    padding: 0 10px;
+    font-size: 11.5px;
+    border-radius: 7px;
+  }
+
+  .rev-reason-line {
+    font-size: 11px;
+  }
+
+  .rev-audit-box {
+    padding: 8px 11px;
+    font-size: 11.5px;
+  }
+
+  .rev-decision-bar {
+    margin: 2px -15px -14px;
+    padding: 10px 15px;
+    gap: 8px;
+    border-radius: 0 0 12px 12px;
+  }
+
+  .rev-btn-reject,
+  .rev-btn-approve,
+  .rev-btn-reject-solid {
+    height: 35px;
+    padding: 0 13px;
+    font-size: 12.5px;
+    border-radius: 8px;
+  }
+
+  .rev-gate-summary {
+    padding: 9px 13px;
+    font-size: 12px;
+  }
+}
+
+/* ================= SMALL SCREENS / PHONES (< 768px) ================= */
+@media (max-width: 767px) {
   .rev-workspace {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
+
   .rev-list-panel {
     position: static;
-    max-height: none;
+    min-height: auto;
+    max-height: 320px;
+  }
+
+  .rev-inspector-panel {
+    min-height: auto;
+    padding: 13px;
+  }
+
+  .rev-decision-bar {
+    margin: 2px -13px -13px;
+    padding: 10px 13px;
+  }
+
+  .rev-gate-summary {
+    text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .rev-attr-control {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rev-btn-save-sm {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .rev-decision-bar button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .rev-summary-row {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .rev-summary-val {
+    text-align: left;
   }
 }

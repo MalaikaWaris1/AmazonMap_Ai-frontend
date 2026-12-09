@@ -177,7 +177,7 @@ const Footer = () => {
                 className="footer-cta-btn"
                 onClick={() => handleProtectedModule('/dashboard/import')}
               >
-                Start free demo <span className="arrow">→</span>
+                Start free  <span className="arrow">→</span>
               </button>
             </div>
 

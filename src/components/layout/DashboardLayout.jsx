@@ -5,10 +5,12 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Lock,
+  Menu,
   Plus,
   Settings,
   ShieldCheck,
   Store,
+  X,
 } from "lucide-react";
 import DashboardHeader from "./DashboardHeader.jsx";
 import { STEPS, usePipeline } from "../../context/PipelineContext.jsx";
@@ -68,7 +70,6 @@ function Curtain() {
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
-    // Sirf Command Center (/dashboard) par aane par smooth curtain open hoga
     if (pathname !== "/dashboard") {
       setPlaying(false);
       return;
@@ -88,7 +89,7 @@ function Curtain() {
   );
 }
 
-function Sidebar() {
+function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
   const { unlocked, completed } = usePipeline();
   const { activeWorkspace, setActiveWorkspace } = useWorkspace();
   const { pathname, search } = useLocation();
@@ -132,36 +133,72 @@ function Sidebar() {
     setActiveWorkspace(ws);
     localStorage.setItem("amazonmap_active_workspace", JSON.stringify(ws));
     setWsMenuOpen(false);
+    onClose?.();
+  };
+
+  const handleNavigate = (path) => {
+    navigate(path);
+    onClose?.();
   };
 
   const currentTab = new URLSearchParams(search).get("tab") || "workspace";
   const isSettingsPath = pathname === "/dashboard/settings";
 
   return (
-    <aside className="sidebar">
-      {/* SaaS Workspace Switcher */}
+    <aside
+      id="dashboard-sidebar"
+      className={`sidebar ${mobileOpen ? "is-open" : ""} ${
+        collapsed ? "is-collapsed" : ""
+      }`}
+      aria-label="Pipeline navigation"
+    >
+      {/* SaaS Workspace Switcher + Desktop > Expand Toggle + Mobile Close */}
       <div className="ws-switcher-wrap" ref={switcherRef}>
-        <button
-          type="button"
-          className={`brand ws-switcher-btn ${wsMenuOpen ? "is-open" : ""}`}
-          onClick={() => setWsMenuOpen((prev) => !prev)}
-          aria-expanded={wsMenuOpen}
-        >
-          <div className="brand-icon">
-            <ShieldCheck size={19} />
-          </div>
-          <div className="ws-switcher-meta">
-            <p className="brand-name truncate">
-              {activeWorkspace?.name || "AmazonMapAI"}
-            </p>
-            <p className="text-muted text-xs truncate">
-              {activeWorkspace?.slug
-                ? `${activeWorkspace.slug}.amazonmap.ai`
-                : "Shopify → Amazon sync"}
-            </p>
-          </div>
-          <ChevronsUpDown size={15} className="ws-switcher-chevron" />
-        </button>
+        <div className="sidebar-top-row">
+          <button
+            type="button"
+            className={`brand ws-switcher-btn ${wsMenuOpen ? "is-open" : ""}`}
+            onClick={() => setWsMenuOpen((prev) => !prev)}
+            aria-expanded={wsMenuOpen}
+            title={activeWorkspace?.name || "AmazonMapAI"}
+          >
+            <div className="brand-icon">
+              <ShieldCheck size={18} />
+            </div>
+            <div className="ws-switcher-meta">
+              <p className="brand-name truncate">
+                {activeWorkspace?.name || "AmazonMapAI"}
+              </p>
+              <p className="text-muted text-xs truncate">
+                {activeWorkspace?.slug
+                  ? `${activeWorkspace.slug}.amazonmap.ai`
+                  : "Shopify → Amazon sync"}
+              </p>
+            </div>
+            <ChevronsUpDown size={15} className="ws-switcher-chevron" />
+          </button>
+
+          {/* Desktop Expand/Collapse > Button */}
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <ChevronRight size={15} className="sidebar-collapse-icon" />
+          </button>
+
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={onClose}
+            aria-label="Close navigation menu"
+          >
+            <X size={17} />
+          </button>
+        </div>
 
         {wsMenuOpen && (
           <div className="ws-popover" role="menu">
@@ -201,7 +238,7 @@ function Sidebar() {
                 className="ws-popover-action"
                 onClick={() => {
                   setWsMenuOpen(false);
-                  navigate("/onboarding?new=true");
+                  handleNavigate("/onboarding?new=true");
                 }}
               >
                 <Plus size={14} />
@@ -214,7 +251,7 @@ function Sidebar() {
 
       {/* Pipeline Progress */}
       <div className="sidebar-progress">
-        <div className="row-between">
+        <div className="row-between sidebar-progress-meta">
           <span className="label-caps">Pipeline</span>
           <span className="text-xs text-muted">
             {completed.length}/{STEPS.length}
@@ -245,8 +282,9 @@ function Sidebar() {
               type="button"
               disabled={!isClickable}
               aria-disabled={!isClickable}
+              title={step.label}
               onClick={() => {
-                if (isClickable) navigate(targetPath);
+                if (isClickable) handleNavigate(targetPath);
               }}
               className={`nav-item ${isActive ? "active" : ""} ${
                 isSetupDoneStep ? "completed-locked" : isLocked ? "locked" : ""
@@ -274,7 +312,8 @@ function Sidebar() {
 
         <button
           type="button"
-          onClick={() => navigate("/dashboard/settings?tab=workspace")}
+          title="Workspace & connections"
+          onClick={() => handleNavigate("/dashboard/settings?tab=workspace")}
           className={`nav-item simple ${
             isSettingsPath && currentTab === "workspace" ? "active" : ""
           }`}
@@ -285,7 +324,8 @@ function Sidebar() {
 
         <button
           type="button"
-          onClick={() => navigate("/dashboard/settings?tab=security")}
+          title="Account & security"
+          onClick={() => handleNavigate("/dashboard/settings?tab=security")}
           className={`nav-item simple ${
             isSettingsPath && currentTab === "security" ? "active" : ""
           }`}
@@ -299,12 +339,69 @@ function Sidebar() {
 }
 
 export function AppShell({ title, breadcrumb, children }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const { pathname, search } = useLocation();
+
+  // Close mobile drawer automatically on route/query change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname, search]);
+
+  // Close drawer on Escape key or when expanding back to desktop
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    const handleResize = () => {
+      if (window.innerWidth > 1024) setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
   return (
     <div className="shell">
       <Curtain />
-      <Sidebar />
+
+      {/* Mobile & Tablet Frosted Backdrop */}
+      <div
+        className={`sidebar-backdrop ${mobileMenuOpen ? "is-open" : ""}`}
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden="true"
+      />
+
+      <Sidebar
+        mobileOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
+      />
+
       <div className="shell-main">
-        <DashboardHeader title={title} breadcrumb={breadcrumb} />
+        {/* Mobile & Tablet Topbar Menu Trigger */}
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          aria-label="Open pipeline menu"
+          aria-controls="dashboard-sidebar"
+          aria-expanded={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(true)}
+        >
+          <Menu size={18} />
+        </button>
+
+        <DashboardHeader
+          title={title}
+          breadcrumb={breadcrumb}
+          onMenuClick={() => setMobileMenuOpen(true)}
+        />
+
         <main className="content">
           <div className="content-inner">{children}</div>
         </main>

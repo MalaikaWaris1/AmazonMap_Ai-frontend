@@ -1,33 +1,33 @@
 @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&display=swap');
 
 /* ==================================
-   Dual-Row Smooth Marquee (Large Script Style)
+   Dual-Row Smooth Marquee (Zero Overflow & Anti-Flicker)
 ================================== */
 .trusted-section {
-  width: 100vw;
+  width: 100%;
+  max-width: 100%;
   position: relative;
-  left: 50%;
-  right: 50%;
-  margin-left: -50vw;
-  margin-right: -50vw;
-  margin-top: 0;
-  margin-bottom: 0;
+  margin: 0;
   padding: 0;
   background: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%);
   border-top: 1px solid rgba(35, 47, 62, 0.08);
   border-bottom: 1px solid rgba(35, 47, 62, 0.08);
   overflow: hidden;
+  overflow-x: clip;
+  contain: layout paint;
   font-family: 'Dancing Script', cursive, sans-serif;
 }
 
 .slider-wrapper {
   position: relative;
   width: 100%;
+  max-width: 100%;
   padding: 24px 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
   overflow: hidden;
+  overflow-x: clip;
 }
 
 /* Soft Edge Gradient Masks */
@@ -39,6 +39,9 @@
   width: 110px;
   z-index: 4;
   pointer-events: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 .fade-left {
@@ -52,10 +55,11 @@
 }
 
 /* ==================================
-   Continuous Seamless Tracks (Never Pauses)
+   Continuous Seamless Tracks (GPU Locked)
 ================================== */
 .marquee-row {
   width: 100%;
+  max-width: 100%;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -66,6 +70,9 @@
   align-items: center;
   width: max-content;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 .track-left {
@@ -95,7 +102,7 @@
 }
 
 /* ==================================
-   Item, Real Brand Icons & Large Typography
+   Item, Real Brand Icons & Typography
 ================================== */
 .logo-item {
   display: inline-flex;
@@ -104,6 +111,10 @@
   padding-right: 40px;
   white-space: nowrap;
   cursor: default;
+  user-select: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 .brand-icon {
@@ -112,14 +123,16 @@
   object-fit: contain;
   flex-shrink: 0;
   display: block;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 .brand-icon--muted {
   width: 28px;
   height: 28px;
   opacity: 0.72;
-  filter: grayscale(20%);
-  transition: opacity 0.25s ease, filter 0.25s ease;
+  transition: opacity 0.22s ease;
 }
 
 .logo-text {
@@ -129,7 +142,7 @@
   line-height: 1.15;
   letter-spacing: 0px;
   color: #232F3E;
-  transition: color 0.25s ease;
+  transition: color 0.22s ease;
 }
 
 .logo-text--muted {
@@ -139,10 +152,10 @@
   line-height: 1.15;
   letter-spacing: 0px;
   color: #7d8796;
-  transition: color 0.25s ease;
+  transition: color 0.22s ease;
 }
 
-/* Shopify & Amazon Theme Hover Accents */
+/* Shopify & Amazon Theme Hover Accents (GPU-safe, zero repaint jitter) */
 .logo-item.is-shopify:hover .logo-text {
   color: #96bf48;
 }
@@ -153,7 +166,6 @@
 
 .logo-item:hover .brand-icon--muted {
   opacity: 1;
-  filter: grayscale(0%);
 }
 
 /* Diamond Separator Dots */
@@ -161,10 +173,12 @@
   width: 9px;
   height: 9px;
   background-color: #FF9900;
-  transform: rotate(45deg);
+  transform: rotate(45deg) translate3d(0, 0, 0);
   margin-left: 26px;
   flex-shrink: 0;
   opacity: 0.85;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .ticker-diamond--green {
@@ -173,8 +187,28 @@
 }
 
 /* ==================================
-   Responsive Design
+   Tablet & Mobile Responsive Design
 ================================== */
+@media (max-width: 1024px) {
+  .slider-wrapper {
+    padding: 20px 0;
+    gap: 12px;
+  }
+
+  .fade-left,
+  .fade-right {
+    width: 70px;
+  }
+
+  .logo-text {
+    font-size: 36px;
+  }
+
+  .logo-text--muted {
+    font-size: 28px;
+  }
+}
+
 @media (max-width: 768px) {
   .slider-wrapper {
     padding: 16px 0;
@@ -183,35 +217,76 @@
 
   .fade-left,
   .fade-right {
-    width: 45px;
+    width: 36px;
   }
 
   .logo-item {
     gap: 10px;
-    padding-right: 24px;
+    padding-right: 22px;
   }
 
   .brand-icon {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
 
   .brand-icon--muted {
-    width: 21px;
-    height: 21px;
+    width: 20px;
+    height: 20px;
   }
 
   .logo-text {
-    font-size: 30px;
+    font-size: 28px;
   }
 
   .logo-text--muted {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .ticker-diamond {
     width: 6px;
     height: 6px;
-    margin-left: 14px;
+    margin-left: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .slider-wrapper {
+    padding: 13px 0;
+    gap: 8px;
+  }
+
+  .fade-left,
+  .fade-right {
+    width: 22px;
+  }
+
+  .logo-item {
+    gap: 8px;
+    padding-right: 18px;
+  }
+
+  .brand-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .brand-icon--muted {
+    width: 17px;
+    height: 17px;
+  }
+
+  .logo-text {
+    font-size: 23px;
+  }
+
+  .logo-text--muted {
+    font-size: 19px;
+  }
+
+  .ticker-diamond {
+    width: 5px;
+    height: 5px;
+    margin-left: 10px;
   }
 }

@@ -129,6 +129,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .pub-card {
@@ -136,6 +137,7 @@
   border: 1px solid #e5e7eb;
   border-radius: 14px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  min-width: 0;
 }
 
 .pub-caps {
@@ -160,6 +162,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   color: #111827;
+  word-break: break-word;
 }
 
 /* Top Bar */
@@ -212,6 +215,7 @@
 .pub-btn-primary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   height: 38px;
   padding: 0 14px;
@@ -307,6 +311,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -317,6 +322,7 @@
   background: #f3f4f6;
   padding: 3px 9px;
   border-radius: 999px;
+  flex-shrink: 0;
 }
 
 .pub-filter-bar {
@@ -553,6 +559,8 @@
   line-height: 1.45;
   max-height: 240px;
   overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* 4-Stage Lifecycle Stepper */
@@ -572,6 +580,7 @@
   gap: 7px;
   font-size: 12px;
   color: #64748b;
+  min-width: 0;
 }
 
 .pub-step-dot {
@@ -633,6 +642,10 @@
   font-size: 12.5px;
 }
 
+.pub-job-grid > div {
+  min-width: 0;
+}
+
 .pub-job-msg {
   margin: 0;
   font-size: 12.5px;
@@ -679,6 +692,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .pub-err-code {
@@ -709,6 +724,7 @@
 .pub-reopen-bar p {
   margin: 0;
   flex: 1;
+  min-width: 200px;
   font-size: 12px;
   color: #7f1d1d;
 }
@@ -724,6 +740,7 @@
   font-weight: 600;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   cursor: pointer;
 }
@@ -830,6 +847,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .pub-attempt-pill {
@@ -883,19 +901,258 @@
   }
 }
 
-@media (max-width: 1180px) {
+/* =========================================================================
+   TABLET RESPONSIVE (768px - 1024px: SIDE-BY-SIDE & ZERO EMPTY SPACE)
+   ========================================================================= */
+@media (max-width: 1024px) {
+  .pub-page {
+    gap: 12px;
+  }
+
+  .pub-sub {
+    font-size: 12px;
+  }
+
+  .pub-btn-ghost,
+  .pub-btn-primary {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  .pub-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .pub-kpi-card {
+    padding: 11px 13px;
+    border-radius: 11px;
+  }
+
+  .pub-kpi-card strong {
+    font-size: 18px;
+  }
+
+  .pub-kpi-card small {
+    font-size: 11px;
+  }
+
+  /* Keep Queue & Inspector Side-by-Side on Tablets with Auto Height (No Dead Space) */
+  .pub-workspace {
+    grid-template-columns: minmax(245px, 0.85fr) minmax(0, 1.35fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .pub-list-panel {
+    top: 12px;
+    min-height: auto;
+    max-height: calc(100vh - 84px);
+    border-radius: 12px;
+  }
+
+  .pub-list-head {
+    padding: 12px 14px 8px;
+  }
+
+  .pub-count-tag {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+
+  .pub-filter-bar {
+    padding: 0 14px 10px;
+    gap: 7px;
+  }
+
+  .pub-filter-pills {
+    gap: 5px;
+  }
+
+  .pub-filter-chip {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+
+  .pub-search input {
+    height: 30px;
+    font-size: 12px;
+    padding-left: 29px;
+  }
+
+  .pub-search svg {
+    left: 9px;
+  }
+
+  .pub-product-row {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+
+  .pub-thumb,
+  .pub-thumb-placeholder {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+  }
+
+  .pub-product-meta strong {
+    font-size: 12px;
+  }
+
+  .pub-product-meta small {
+    font-size: 10.5px;
+  }
+
+  .pub-badge {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+
+  .pub-inspector-panel {
+    padding: 14px 15px;
+    min-height: auto;
+    gap: 12px;
+    border-radius: 12px;
+  }
+
+  .pub-inspector-head {
+    padding-bottom: 11px;
+    gap: 10px;
+  }
+
+  .pub-hero-img,
+  .pub-hero-placeholder {
+    width: 46px;
+    height: 46px;
+    border-radius: 8px;
+  }
+
+  .pub-hero-title-row h3 {
+    font-size: 14.5px;
+  }
+
+  .pub-hero-meta {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .pub-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+    gap: 7px;
+  }
+
+  .pub-step {
+    font-size: 11.5px;
+  }
+
+  .pub-job-box {
+    padding: 11px 12px;
+    gap: 7px;
+  }
+
+  .pub-job-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    font-size: 11.5px;
+  }
+
+  .pub-job-msg {
+    font-size: 12px;
+  }
+
+  .pub-issues-box {
+    padding: 11px 12px;
+  }
+
+  .pub-btn-submit,
+  .pub-btn-poll {
+    height: 38px;
+    font-size: 12.5px;
+  }
+
+  .pub-empty {
+    padding: 24px 14px;
+    font-size: 12.5px;
+  }
+}
+
+/* =========================================================================
+   MOBILE / SMALL SCREENS (< 768px: COMPACT STACK, ZERO BLANK GAPS)
+   ========================================================================= */
+@media (max-width: 767px) {
+  .pub-toast-stack {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .pub-top-actions {
+    width: 100%;
+  }
+
+  .pub-top-actions .pub-btn-ghost,
+  .pub-top-actions .pub-btn-primary {
+    flex: 1;
+  }
+
   .pub-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
+
+  .pub-kpi-card {
+    padding: 10px 12px;
+  }
+
   .pub-workspace {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
+
   .pub-list-panel {
     position: static;
-    max-height: 360px;
+    min-height: auto;
+    max-height: 310px;
   }
-  .pub-stepper,
+
+  .pub-inspector-panel {
+    min-height: auto;
+    padding: 13px;
+  }
+
   .pub-job-grid {
     grid-template-columns: 1fr;
+  }
+
+  .pub-reopen-bar p {
+    min-width: 100%;
+  }
+
+  .pub-btn-reopen {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .pub-stepper {
+    grid-template-columns: 1fr;
+  }
+
+  .pub-listed-banner {
+    font-size: 12px;
+  }
+
+  .pub-sc-link {
+    margin-left: 0;
+  }
+
+  .pub-json-pre {
+    max-height: 180px;
+    font-size: 11px;
   }
 }

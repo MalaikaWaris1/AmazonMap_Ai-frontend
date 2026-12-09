@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
   AlertTriangle,
   Bell,
   CheckCheck,
   CheckCircle2,
   ChevronRight,
+  Home,
   Loader2,
   Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -23,6 +25,100 @@ import { getAmazonStatusApi } from "../../api/amazonService.js";
 import "./DashboardHeader.css";
 
 const READ_NOTIFS_KEY = "amazonmap_read_notifications";
+const CHIMED_NOTIFS_KEY = "amazonmap_chimed_notifications";
+const SOUND_PREF_KEY = "amazonmap_notif_sound_enabled";
+
+let sharedAudioCtx = null;
+
+function getAudioContext() {
+  if (typeof window === "undefined") return null;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtx();
+  }
+  return sharedAudioCtx;
+}
+
+function getSessionChimedSet() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(CHIMED_NOTIFS_KEY) || "[]");
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSessionChimedSet(setObj) {
+  try {
+    sessionStorage.setItem(
+      CHIMED_NOTIFS_KEY,
+      JSON.stringify(Array.from(setObj).slice(-100))
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+// Distinct audio tones: urgent alert for errors, neutral ping for pending steps, uplifting chime for live listings
+async function playMerchantChime(tone = "info") {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return false;
+
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
+    if (ctx.state !== "running") return false;
+
+    const now = ctx.currentTime + 0.02;
+
+    const notes =
+      tone === "error"
+        ? [880.0, 659.25, 523.25] // A5 -> E5 -> C5 (crisp error alert)
+        : tone === "warning"
+        ? [783.99, 587.33] // G5 -> D5 (validation warning)
+        : tone === "success"
+        ? [523.25, 783.99] // C5 -> G5 (pleasant live milestone)
+        : [587.33, 880.0]; // D5 -> A5 (review/submit prompt)
+
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.13;
+      const duration = 0.36;
+
+      const oscMain = ctx.createOscillator();
+      const oscHarmonic = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      oscMain.type = "triangle";
+      oscMain.frequency.setValueAtTime(freq, start);
+
+      oscHarmonic.type = "sine";
+      oscHarmonic.frequency.setValueAtTime(freq * 2, start);
+
+      const harmonicGain = ctx.createGain();
+      harmonicGain.gain.setValueAtTime(0.22, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.24, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      oscMain.connect(gain);
+      oscHarmonic.connect(harmonicGain);
+      harmonicGain.connect(gain);
+      gain.connect(ctx.destination);
+
+      oscMain.start(start);
+      oscHarmonic.start(start);
+      oscMain.stop(start + duration + 0.03);
+      oscHarmonic.stop(start + duration + 0.03);
+    });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function formatTimeAgo(isoString) {
   if (!isoString) return "Just now";
@@ -34,6 +130,11 @@ function formatTimeAgo(isoString) {
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
   return `${Math.floor(hrs / 24)}d ago`;
+}
+
+// Only errors, warnings, and pending merchant approvals count toward the unread action badge
+function isActionableNotification(notif) {
+  return notif.tone !== "success";
 }
 
 function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
@@ -103,7 +204,9 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     items.push({
       id: `notif_val_${item._id || item.sku}_${errCount}`,
       tone: "warning",
-      code: firstErr?.field ? `Field: ${firstErr.field}` : `${errCount} Blocker(s)`,
+      code: firstErr?.field
+        ? `Field: ${firstErr.field}`
+        : `${errCount} Blocker(s)`,
       title: `Validation Blocked: ${title}`,
       message:
         firstErr?.reason ||
@@ -123,7 +226,8 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
       tone: "info",
       code: "STEP 9",
       title: `${readyItems.length} Listing${readyItems.length > 1 ? "s" : ""} Ready for Sign-Off`,
-      message: "All validation rules passed. Verify details and approve for Amazon.",
+      message:
+        "All validation rules passed. Verify details and approve for Amazon.",
       time: formatTimeAgo(readyItems[0]?.updatedAt),
       route: "/dashboard/review",
     });
@@ -143,7 +247,7 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     });
   }
 
-  // 6. Confirmed Live on Amazon (LISTED)
+  // 6. Confirmed Live on Amazon (LISTED — informational milestone log, does not inflate action badge)
   for (const item of uniqueListings
     .filter((l) => l.status === "LISTED")
     .slice(0, 3)) {
@@ -170,6 +274,17 @@ export default function DashboardHeader({ title, breadcrumb }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [loadingNotifs, setLoadingNotifs] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [isRinging, setIsRinging] = useState(false);
+
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SOUND_PREF_KEY);
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+
   const [readIds, setReadIds] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(READ_NOTIFS_KEY) || "[]");
@@ -179,13 +294,63 @@ export default function DashboardHeader({ title, breadcrumb }) {
   });
 
   const notifWrapRef = useRef(null);
+  const ringTimerRef = useRef(null);
+  const pendingChimeToneRef = useRef(null);
+
   const workspaceId = activeWorkspace?._id || "ws_demo_active";
+
+  const triggerBellAlert = useCallback(
+    async (tone = "info") => {
+      setIsRinging(false);
+      requestAnimationFrame(() => {
+        setIsRinging(true);
+      });
+      if (ringTimerRef.current) clearTimeout(ringTimerRef.current);
+      ringTimerRef.current = setTimeout(() => {
+        setIsRinging(false);
+      }, 1300);
+
+      if (soundEnabled) {
+        const played = await playMerchantChime(tone);
+        if (!played) {
+          pendingChimeToneRef.current = tone;
+        } else {
+          pendingChimeToneRef.current = null;
+        }
+      }
+    },
+    [soundEnabled]
+  );
+
+  // Unlock Web Audio API on first user gesture & flush any queued alert chime
+  useEffect(() => {
+    const handleUserGesture = async () => {
+      const ctx = getAudioContext();
+      if (ctx && ctx.state === "suspended") {
+        await ctx.resume().catch(() => {});
+      }
+      if (pendingChimeToneRef.current && soundEnabled) {
+        const queuedTone = pendingChimeToneRef.current;
+        pendingChimeToneRef.current = null;
+        playMerchantChime(queuedTone);
+      }
+    };
+
+    window.addEventListener("pointerdown", handleUserGesture);
+    window.addEventListener("keydown", handleUserGesture);
+    return () => {
+      window.removeEventListener("pointerdown", handleUserGesture);
+      window.removeEventListener("keydown", handleUserGesture);
+    };
+  }, [soundEnabled]);
 
   // Fetch real errors & pipeline statuses from backend (or localStorage in mock mode)
   const refreshNotifications = useCallback(async () => {
     if (!workspaceId) return;
     setLoadingNotifs(true);
     try {
+      let mapped = [];
+
       if (USE_MOCK_BACKEND) {
         const all = JSON.parse(
           localStorage.getItem(AMAZON_LISTINGS_KEY) || "{}"
@@ -193,34 +358,54 @@ export default function DashboardHeader({ title, breadcrumb }) {
         const localListings = Array.isArray(all[workspaceId])
           ? all[workspaceId]
           : [];
-        setNotifications(
-          mapListingsToNotifications(workspaceId, localListings, null)
-        );
-        return;
+        mapped = mapListingsToNotifications(workspaceId, localListings, null);
+      } else {
+        const [overviewRes, reviewRes, amazonStatus] = await Promise.all([
+          getWorkspaceListingsOverviewApi({ workspaceId }, accessToken).catch(
+            () => ({ listings: [] })
+          ),
+          getReviewQueueApi({ workspaceId }, accessToken).catch(() => ({
+            queue: [],
+          })),
+          getAmazonStatusApi({ workspaceId }, accessToken).catch(() => null),
+        ]);
+
+        const merged = [
+          ...(overviewRes?.listings || []),
+          ...(reviewRes?.queue || []),
+        ];
+        mapped = mapListingsToNotifications(workspaceId, merged, amazonStatus);
       }
 
-      const [overviewRes, reviewRes, amazonStatus] = await Promise.all([
-        getWorkspaceListingsOverviewApi({ workspaceId }, accessToken).catch(
-          () => ({ listings: [] })
-        ),
-        getReviewQueueApi({ workspaceId }, accessToken).catch(() => ({
-          queue: [],
-        })),
-        getAmazonStatusApi({ workspaceId }, accessToken).catch(() => null),
-      ]);
+      setNotifications(mapped);
 
-      const merged = [
-        ...(overviewRes?.listings || []),
-        ...(reviewRes?.queue || []),
-      ];
-      setNotifications(
-        mapListingsToNotifications(workspaceId, merged, amazonStatus)
+      // Ring & chime once for any newly arrived item in this session
+      const chimedSet = getSessionChimedSet();
+      const unchimedNew = mapped.filter(
+        (n) => !readIds.includes(n.id) && !chimedSet.has(n.id)
       );
+
+      if (unchimedNew.length > 0) {
+        for (const n of unchimedNew) {
+          chimedSet.add(n.id);
+        }
+        saveSessionChimedSet(chimedSet);
+
+        const highestPriorityTone = unchimedNew.some((n) => n.tone === "error")
+          ? "error"
+          : unchimedNew.some((n) => n.tone === "warning")
+          ? "warning"
+          : unchimedNew.some((n) => n.tone === "info")
+          ? "info"
+          : "success";
+
+        triggerBellAlert(highestPriorityTone);
+      }
     } catch (err) {
-      // Surface API fetch failure itself as a real error notification
+      const errId = `notif_fetch_err_${workspaceId}`;
       setNotifications([
         {
-          id: `notif_fetch_err_${Date.now()}`,
+          id: errId,
           tone: "error",
           code: "API ERROR",
           title: "Could Not Sync Live Alerts",
@@ -229,18 +414,82 @@ export default function DashboardHeader({ title, breadcrumb }) {
           route: "/dashboard",
         },
       ]);
+
+      const chimedSet = getSessionChimedSet();
+      if (!chimedSet.has(errId)) {
+        chimedSet.add(errId);
+        saveSessionChimedSet(chimedSet);
+        triggerBellAlert("error");
+      }
     } finally {
       setLoadingNotifs(false);
     }
-  }, [workspaceId, accessToken]);
+  }, [workspaceId, accessToken, readIds, triggerBellAlert]);
 
-  // Load notifications on workspace change and whenever user opens the bell
+  // Initial fetch + fast background polling (8s) + instant reaction after user actions
   useEffect(() => {
     refreshNotifications();
-  }, [refreshNotifications, notifOpen]);
 
+    const interval = setInterval(refreshNotifications, 8000);
+
+    let actionTimerA = null;
+    let actionTimerB = null;
+    const handleActionClick = (e) => {
+      if (e.target.closest("button")) {
+        clearTimeout(actionTimerA);
+        clearTimeout(actionTimerB);
+        actionTimerA = setTimeout(refreshNotifications, 650);
+        actionTimerB = setTimeout(refreshNotifications, 2200);
+      }
+    };
+
+    const handleStorage = (e) => {
+      if (!e.key || e.key === AMAZON_LISTINGS_KEY) {
+        refreshNotifications();
+      }
+    };
+
+    window.addEventListener("click", handleActionClick, true);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(actionTimerA);
+      clearTimeout(actionTimerB);
+      window.removeEventListener("click", handleActionClick, true);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [refreshNotifications]);
+
+  useEffect(() => {
+    if (notifOpen) {
+      refreshNotifications();
+    }
+  }, [notifOpen, refreshNotifications]);
+
+  useEffect(() => {
+    return () => {
+      if (ringTimerRef.current) clearTimeout(ringTimerRef.current);
+    };
+  }, []);
+
+  // Total unread count reflects only actionable items (errors, warnings, pending review/submit)
   const unreadCount = useMemo(
-    () => notifications.filter((n) => !readIds.includes(n.id)).length,
+    () =>
+      notifications.filter(
+        (n) => isActionableNotification(n) && !readIds.includes(n.id)
+      ).length,
+    [notifications, readIds]
+  );
+
+  const hasUrgentUnread = useMemo(
+    () =>
+      notifications.some(
+        (n) =>
+          isActionableNotification(n) &&
+          !readIds.includes(n.id) &&
+          (n.tone === "error" || n.tone === "warning")
+      ),
     [notifications, readIds]
   );
 
@@ -265,6 +514,21 @@ export default function DashboardHeader({ title, breadcrumb }) {
     };
   }, [notifOpen]);
 
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    try {
+      localStorage.setItem(SOUND_PREF_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+    if (next) {
+      playMerchantChime("warning");
+    } else {
+      pendingChimeToneRef.current = null;
+    }
+  };
+
   const persistReadIds = (nextIds) => {
     setReadIds(nextIds);
     try {
@@ -275,14 +539,16 @@ export default function DashboardHeader({ title, breadcrumb }) {
   };
 
   const handleMarkAllRead = () => {
-    const merged = Array.from(
-      new Set([...readIds, ...notifications.map((n) => n.id)])
-    );
+    const actionableIds = notifications
+      .filter(isActionableNotification)
+      .map((n) => n.id);
+    const merged = Array.from(new Set([...readIds, ...actionableIds]));
     persistReadIds(merged);
+    setIsRinging(false);
   };
 
   const handleNotificationClick = (notif) => {
-    if (!readIds.includes(notif.id)) {
+    if (isActionableNotification(notif) && !readIds.includes(notif.id)) {
       persistReadIds([...readIds, notif.id]);
     }
     setNotifOpen(false);
@@ -318,8 +584,19 @@ export default function DashboardHeader({ title, breadcrumb }) {
         <h1>{title}</h1>
       </div>
 
-      {/* Right: Workspace Status, Notifications Popover & User Account */}
+      {/* Right: Home Link, Workspace Status, Notifications Popover & User Account */}
       <div className="topbar-actions">
+        <button
+          type="button"
+          className="topbar-home-btn"
+          onClick={() => navigate("/")}
+          title="Back to website home page"
+          aria-label="Back to website home page"
+        >
+          <Home size={15} />
+          <span className="topbar-home-label">Home</span>
+        </button>
+
         {activeWorkspace && (
           <button
             type="button"
@@ -336,14 +613,27 @@ export default function DashboardHeader({ title, breadcrumb }) {
         <div className="topbar-notif-wrap" ref={notifWrapRef}>
           <button
             type="button"
-            className={`topbar-icon-btn ${notifOpen ? "is-open" : ""}`}
-            aria-label="Notifications"
+            className={`topbar-icon-btn ${notifOpen ? "is-open" : ""} ${
+              unreadCount > 0 ? "has-unread" : ""
+            } ${hasUrgentUnread ? "is-urgent" : ""} ${
+              isRinging ? "is-ringing" : ""
+            }`}
+            aria-label={
+              unreadCount > 0
+                ? `Notifications (${unreadCount} action items)`
+                : "Notifications"
+            }
             aria-expanded={notifOpen}
             onClick={() => setNotifOpen((prev) => !prev)}
           >
-            <Bell size={18} />
+            <span className="topbar-bell-ring-halo" aria-hidden="true" />
+            <Bell size={18} className="topbar-bell-svg" />
             {unreadCount > 0 && (
-              <span className="topbar-notif-badge">
+              <span
+                className={`topbar-notif-badge ${
+                  hasUrgentUnread ? "is-amber" : "is-shopify"
+                }`}
+              >
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
@@ -355,42 +645,71 @@ export default function DashboardHeader({ title, breadcrumb }) {
               role="dialog"
               aria-label="Workspace notifications"
             >
+              <div className="topbar-notif-brand-bar" aria-hidden="true" />
+
               <div className="topbar-notif-head">
                 <div>
-                  <strong>Live Alerts &amp; Errors</strong>
+                  <strong>Live Alerts &amp; Activity</strong>
                   <span>{activeWorkspace?.name || "Active Workspace"}</span>
                 </div>
 
-                {unreadCount > 0 && (
+                <div className="topbar-notif-head-actions">
                   <button
                     type="button"
-                    className="topbar-mark-read"
-                    onClick={handleMarkAllRead}
+                    className={`topbar-sound-btn ${
+                      soundEnabled ? "is-on" : ""
+                    }`}
+                    onClick={toggleSound}
+                    title={
+                      soundEnabled
+                        ? "Notification sound on (click to mute)"
+                        : "Notification sound muted (click to test & enable)"
+                    }
+                    aria-label={
+                      soundEnabled
+                        ? "Mute notification sound"
+                        : "Unmute notification sound"
+                    }
                   >
-                    <CheckCheck size={13} />
-                    <span>Mark all read</span>
+                    {soundEnabled ? (
+                      <Volume2 size={14} />
+                    ) : (
+                      <VolumeX size={14} />
+                    )}
                   </button>
-                )}
+
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      className="topbar-mark-read"
+                      onClick={handleMarkAllRead}
+                    >
+                      <CheckCheck size={13} />
+                      <span>Mark all read</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="topbar-notif-list">
                 {loadingNotifs && notifications.length === 0 ? (
                   <div className="topbar-notif-empty">
                     <Loader2 size={20} className="topbar-spin" />
-                    <p>Checking live pipeline errors...</p>
+                    <p>Checking live pipeline alerts...</p>
                   </div>
                 ) : notifications.length === 0 ? (
                   <div className="topbar-notif-empty">
-                    <Sparkles size={20} />
-                    <p>No active errors or alerts</p>
+                    <Sparkles size={20} className="topbar-empty-sparkle" />
+                    <p>All caught up</p>
                     <span>
                       Validation blockers, Amazon SP-API rejections, and
-                      listing updates will appear here in real time.
+                      published listings will appear here in real time.
                     </span>
                   </div>
                 ) : (
                   notifications.map((n) => {
-                    const isUnread = !readIds.includes(n.id);
+                    const isUnread =
+                      isActionableNotification(n) && !readIds.includes(n.id);
                     return (
                       <button
                         key={n.id}

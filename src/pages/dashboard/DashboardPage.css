@@ -1,3 +1,22 @@
+.dash-page {
+  --shopify-emerald: #008060;
+  --shopify-lime: #96bf48;
+  --shopify-leaf: #96bf48;
+  --shopify-tint: #eff8f4;
+  --shopify-border: rgba(0, 128, 96, 0.24);
+
+  --amazon-orange: #ff9900;
+  --amazon-amber-text: #b45309;
+  --amazon-ink: #131921;
+  --amazon-navy: #232f3e;
+  --amazon-tint: #fff8eb;
+  --amazon-border: rgba(255, 153, 0, 0.32);
+
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
 .dash-heading,
 .dash-toolbar,
 .dash-row {
@@ -10,24 +29,92 @@
 .dash-heading {
   align-items: flex-end;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 24px;
+  padding-bottom: 22px;
 }
+
+.dash-channel-bridge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.dash-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.dash-brand-pill.is-shopify {
+  background: var(--shopify-tint);
+  border: 1px solid var(--shopify-border);
+  color: var(--shopify-emerald);
+}
+
+.dash-brand-pill.is-amazon {
+  background: var(--amazon-tint);
+  border: 1px solid var(--amazon-border);
+  color: var(--amazon-ink);
+}
+
+.dash-bridge-arrow {
+  color: var(--muted-foreground);
+}
+
+.brand-asset-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  flex-shrink: 0;
+  mix-blend-mode: multiply; /* White background ko bilkul khatam kar dega */
+}
+
 
 .dash-heading h2 {
   font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--amazon-ink);
   line-height: 1.2;
-  margin: 8px 0 4px;
+  margin: 4px 0 6px;
 }
 
 .dash-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   padding: 0;
+  border-radius: 10px;
   flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.dash-icon-btn:hover {
+  border-color: var(--shopify-emerald);
+  color: var(--shopify-emerald);
+  background: var(--shopify-tint);
 }
 
 .dash-toolbar {
   flex-wrap: wrap;
+}
+
+.dash-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 .dash-live {
@@ -35,10 +122,17 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--success);
-  margin-right: 8px;
+  background: var(--shopify-emerald);
+  box-shadow: 0 0 0 3px rgba(0, 128, 96, 0.18);
 }
 
+
+.dash-segmented button.on {
+  background: var(--amazon-orange);
+  color: #ffffff;
+}
+
+/* ================= KPI METRIC CARDS ================= */
 .dash-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -47,15 +141,56 @@
 
 .dash-metric {
   min-width: 0;
+  border-top: 3px solid transparent;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dash-metric:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(19, 25, 33, 0.06);
+}
+
+.dash-metric--shopify {
+  border-top-color: var(--shopify-emerald);
+}
+
+.dash-metric--shopifyLime {
+  border-top-color: var(--shopify-lime);
+}
+
+.dash-metric--amazon {
+  border-top-color: var(--amazon-orange);
+}
+
+.dash-metric--amazonDark {
+  border-top-color: var(--amazon-navy);
+}
+
+.dash-metric--destructive {
+  border-top-color: #dc2626;
 }
 
 .dash-metric strong {
   display: block;
   font-size: 30px;
-  margin: 20px 0 8px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--amazon-ink);
+  margin: 18px 0 8px;
   line-height: 1.15;
 }
 
+.text-shopify {
+  color: var(--shopify-emerald);
+  font-weight: 600;
+}
+
+.text-amazon {
+  color: var(--amazon-amber-text);
+  font-weight: 600;
+}
+
+/* Brand Tone Badges */
 .dash-tone {
   display: inline-flex;
   width: 32px;
@@ -63,31 +198,45 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.dash-primary {
-  color: var(--primary);
-  background: var(--accent);
-}
-
+.dash-shopify,
+.dash-primary,
 .dash-success {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--shopify-emerald);
+  background: var(--shopify-tint);
+  border: 1px solid rgba(0, 128, 96, 0.16);
 }
 
+.dash-shopifyLime {
+  color: var(--shopify-leaf);
+  background: #f4f9ea;
+  border: 1px solid rgba(150, 191, 72, 0.28);
+}
+
+.dash-amazon,
 .dash-warning {
-  color: var(--warning-foreground);
-  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--amazon-amber-text);
+  background: var(--amazon-tint);
+  border: 1px solid rgba(255, 153, 0, 0.26);
+}
+
+.dash-amazonDark {
+  color: var(--amazon-ink);
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
 }
 
 .dash-destructive {
-  color: var(--destructive);
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid rgba(220, 38, 38, 0.18);
 }
 
+/* ================= CHARTS ================= */
 .dash-chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
@@ -99,17 +248,49 @@
   min-width: 0;
 }
 
+.dash-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-chart-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-mini-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dash-mini-tag.is-shopify {
+  background: var(--shopify-tint);
+  color: var(--shopify-emerald);
+}
+
+.dash-mini-tag.is-amazon {
+  background: var(--amazon-tint);
+  color: var(--amazon-amber-text);
+}
+
 .dash-chart h3,
 .dash-health h3,
 .dash-activity h3 {
   font-size: 18px;
+  font-weight: 700;
+  color: var(--amazon-ink);
   margin: 4px 0;
 }
 
 .dash-plot {
   height: 288px;
   width: 100%;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .dash-donut {
@@ -133,12 +314,15 @@
 }
 
 .dash-donut-center strong {
-  font-size: 24px;
+  font-size: 25px;
+  font-weight: 750;
+  color: var(--amazon-ink);
 }
 
 .dash-legend {
   display: grid;
-  gap: 8px;
+  gap: 9px;
+  margin-top: 4px;
 }
 
 .dash-legend i {
@@ -150,32 +334,57 @@
 }
 
 .dash-legend b {
-  font-weight: 600;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
+/* ================= 7 PIPELINE STAGE CARDS ================= */
 .dash-section-title {
   margin-bottom: 16px;
 }
 
 .dash-section-title h3 {
   font-size: 20px;
+  font-weight: 700;
+  color: var(--amazon-ink);
   margin-top: 4px;
 }
 
 .dash-stages {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .dash-stage {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+
+.dash-stage:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(19, 25, 33, 0.06);
+}
+
+.dash-stage--shopify:hover {
+  border-color: var(--shopify-border);
+}
+
+.dash-stage--shopifyLime:hover {
+  border-color: rgba(150, 191, 72, 0.45);
+}
+
+.dash-stage--amazon:hover {
+  border-color: var(--amazon-border);
 }
 
 .dash-stage h4 {
   font-size: 15px;
+  font-weight: 700;
+  color: var(--amazon-ink);
   margin-top: 16px;
 }
 
@@ -186,33 +395,58 @@
 
 .dash-stage-stat strong {
   font-size: 24px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--amazon-ink);
   line-height: 1.1;
 }
 
 .dash-track {
   height: 6px;
-  background: var(--muted);
-  border-radius: 9px;
+  background: #f1f5f9;
+  border-radius: 999px;
   overflow: hidden;
   margin-top: 12px;
 }
 
 .dash-track div {
   height: 100%;
-  border-radius: 9px;
+  border-radius: 999px;
+  transition: width 0.35s ease;
 }
 
 .dash-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--primary);
-  font-weight: 600;
-  font-size: 12px;
+  color: var(--shopify-emerald);
+  font-weight: 650;
+  font-size: 12.5px;
   align-self: flex-start;
   margin-top: 16px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
+.dash-link--amazon {
+  color: var(--amazon-amber-text);
+}
+
+.dash-link--amazonDark {
+  color: var(--amazon-navy);
+}
+
+.dash-link--destructive {
+  color: #dc2626;
+}
+
+.dash-link:hover {
+  text-decoration: underline;
+}
+
+/* ================= BOTTOM GRID & ACTIVITY ================= */
 .dash-bottom-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -226,7 +460,7 @@
 }
 
 .dash-activity > div:last-child {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .dash-event {
@@ -250,15 +484,37 @@
   margin-top: 6px;
 }
 
-/* Account connections */
+.dash-event .tone-shopify {
+  background: var(--shopify-emerald);
+}
 
+.dash-event .tone-amazon {
+  background: var(--amazon-orange);
+}
+
+/* ================= ACCOUNT CONNECTIONS (OFFICIAL LOGOS) ================= */
 .account-section {
+  position: relative;
+  overflow: hidden;
   padding: 28px 30px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 2px 5px
-    color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: 0 2px 8px rgba(19, 25, 33, 0.04);
+}
+
+.account-brand-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--shopify-emerald) 0%,
+    var(--shopify-lime) 50%,
+    var(--amazon-orange) 100%
+  );
 }
 
 .account-section-header {
@@ -268,6 +524,7 @@
   gap: 20px;
   margin-bottom: 20px;
 }
+
 .account-heading-row {
   display: flex;
   align-items: center;
@@ -276,18 +533,20 @@
 }
 
 .account-ws-tag {
-  padding: 3px 9px;
+  padding: 3px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 999px;
   background: #f8fafc;
   color: var(--muted-foreground);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
+
 .account-section-header h3 {
   margin: 0;
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 700;
+  color: var(--amazon-ink);
 }
 
 .account-section-header p {
@@ -301,17 +560,21 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  border: 0;
-  background: transparent;
-  color: var(--primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: #ffffff;
+  color: var(--amazon-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .account-manage:hover {
-  text-decoration: underline;
+  background: #f8fafc;
+  border-color: #cbd5e1;
 }
 
 .account-grid {
@@ -323,30 +586,44 @@
 .account-item {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 16px;
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.account-item--shopify:hover {
+  border-color: var(--shopify-border);
+  box-shadow: 0 6px 18px rgba(0, 128, 96, 0.08);
+}
+
+.account-item--amazon:hover {
+  border-color: var(--amazon-border);
+  box-shadow: 0 6px 18px rgba(255, 153, 0, 0.1);
 }
 
 .account-icon {
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
-  flex: 0 0 50px;
-  border-radius: 8px;
+  width: 68px;
+  height: 52px;
+  flex: 0 0 68px;
+  border-radius: 12px;
+  padding: 8px 10px;
 }
 
+/* Crisp light-tinted logo frames so both SVG & PNG brand assets pop cleanly */
 .account-shopify {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 10%, var(--card));
+  background: var(--shopify-tint);
+  border: 1px solid var(--shopify-border);
 }
 
 .account-amazon {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 12%, var(--card));
+  background: var(--amazon-tint);
+  border: 1px solid var(--amazon-border);
 }
 
 .account-info {
@@ -364,16 +641,27 @@
 .account-name-line h4 {
   margin: 0;
   font-size: 17px;
-  font-weight: 650;
+  font-weight: 700;
+  color: var(--amazon-ink);
 }
 
 .account-api {
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--muted-foreground);
+  padding: 3px 8px;
+  border-radius: 6px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.account-api.is-shopify {
+  background: var(--shopify-tint);
+  color: var(--shopify-emerald);
+  border: 1px solid rgba(0, 128, 96, 0.18);
+}
+
+.account-api.is-amazon {
+  background: #f1f5f9;
+  color: var(--amazon-navy);
+  border: 1px solid #cbd5e1;
 }
 
 .account-info p {
@@ -392,13 +680,21 @@
   align-self: flex-start;
   flex-shrink: 0;
   padding: 5px 10px;
-  border: 1px solid
-    color-mix(in srgb, var(--success) 25%, var(--border));
-  border-radius: 6px;
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) 8%, var(--card));
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.account-status.is-shopify {
+  border: 1px solid var(--shopify-border);
+  color: var(--shopify-emerald);
+  background: var(--shopify-tint);
+}
+
+.account-status.is-amazon {
+  border: 1px solid var(--amazon-border);
+  color: var(--amazon-amber-text);
+  background: var(--amazon-tint);
 }
 
 .account-message {
@@ -448,7 +744,7 @@
   }
 
   .account-status {
-    margin-left: 65px;
+    margin-left: 68px;
   }
 }
 
