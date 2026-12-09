@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Store,
   Sparkles,
@@ -75,6 +76,61 @@ const SERVICES_LIST = [
   },
 ];
 
+const SLOW_SILKY_EASE = [0.16, 1, 0.3, 1];
+
+const gpuLayerStyle = {
+  willChange: 'transform, opacity',
+  backfaceVisibility: 'hidden',
+  WebkitBackfaceVisibility: 'hidden',
+};
+
+const headerContainerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.16,
+      delayChildren: 0.08,
+    },
+  },
+};
+
+const headerItemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.85,
+      ease: SLOW_SILKY_EASE,
+    },
+  },
+};
+
+const gridContainerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.15,
+      delayChildren: 0.15,
+    },
+  },
+};
+
+const cardItemVariants = {
+  hidden: { opacity: 0, y: 28, scale: 0.985 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.85,
+      ease: SLOW_SILKY_EASE,
+    },
+  },
+};
+
 const Services = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -93,25 +149,56 @@ const Services = () => {
       <div className="services-glow services-glow--orange" aria-hidden="true"></div>
 
       <div className="services-container">
-        {/* Compact Section Header with Dancing Script Main Heading */}
-        <div className="services-header">
-          <span className="services-eyebrow">END-TO-END CATALOG SERVICES</span>
-          <h2 className="services-script-title">
+        {/* Compact Section Header with Smooth Slow Reveal */}
+        <motion.div
+          className="services-header"
+          variants={headerContainerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.3 }}
+        >
+          <motion.span
+            className="services-eyebrow"
+            style={gpuLayerStyle}
+            variants={headerItemVariants}
+          >
+            END-TO-END CATALOG SERVICES
+          </motion.span>
+          <motion.h2
+            className="services-script-title"
+            style={gpuLayerStyle}
+            variants={headerItemVariants}
+          >
             Our <span>Services</span>
-          </h2>
-          <p className="services-subtitle">
+          </motion.h2>
+          <motion.p
+            className="services-subtitle"
+            style={gpuLayerStyle}
+            variants={headerItemVariants}
+          >
             Everything required to clean, map, validate, and publish your Shopify inventory onto Amazon with complete transparency.
-          </p>
-        </div>
+          </motion.p>
+        </motion.div>
 
-        {/* 6-Card Premium Grid */}
-        <div className="services-grid">
+        {/* 6-Card Premium Grid with Slow Staggered Glide */}
+        <motion.div
+          className="services-grid"
+          variants={gridContainerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.15 }}
+        >
           {SERVICES_LIST.map((service) => {
             const IconComponent = service.Icon;
             return (
-              <article
+              <motion.article
                 key={service.step}
                 className={`service-card is-${service.accent}`}
+                style={gpuLayerStyle}
+                variants={cardItemVariants}
+                whileHover={{ y: -5 }}
+                whileTap={{ scale: 0.99 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 24 }}
                 onClick={() => handleServiceClick(service.path)}
                 role="button"
                 tabIndex={0}
@@ -144,10 +231,10 @@ const Services = () => {
                     Open Module <ArrowUpRight size={15} strokeWidth={2.3} />
                   </span>
                 </div>
-              </article>
+              </motion.article>
             );
           })}
-        </div>
+        </motion.div>
       </div>
     </section>
   );

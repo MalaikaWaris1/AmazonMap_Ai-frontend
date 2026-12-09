@@ -1,5 +1,5 @@
 import React from 'react';
-// Placeholder — replace with a visual of the semantic mapping output.
+import StepCardAnimator from './StepCardAnimator';
 import step3Image from '../../assets/i3.png';
 import './Step3AIMapping.css';
 
@@ -24,9 +24,13 @@ export default function Step3AIMapping() {
         </div>
 
         <div className="wk-step__media">
-          <div className="wk-image-frame wk-step__image-frame">
-            <img src={step3Image} alt="Qwen QLoRA semantic mapping visualization placeholder" />
-          </div>
+          <StepCardAnimator accent="hybrid">
+            <img
+              src={step3Image}
+              alt="Qwen QLoRA semantic mapping visualization placeholder"
+              draggable="false"
+            />
+          </StepCardAnimator>
         </div>
       </div>
     </section>

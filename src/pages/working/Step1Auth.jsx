@@ -1,5 +1,5 @@
 import React from 'react';
-// Placeholder — replace with a screenshot of the login / account screen.
+import StepCardAnimator from './StepCardAnimator';
 import step1Image from '../../assets/i0.png';
 import './Step1Auth.css';
 
@@ -20,9 +20,13 @@ export default function Step1Auth() {
         </div>
 
         <div className="wk-step__media">
-          <div className="wk-image-frame wk-step__image-frame">
-            <img src={step1Image} alt="Seller account and authentication screen placeholder" />
-          </div>
+          <StepCardAnimator accent="hybrid">
+            <img
+              src={step1Image}
+              alt="Seller account and authentication screen placeholder"
+              draggable="false"
+            />
+          </StepCardAnimator>
         </div>
       </div>
     </section>

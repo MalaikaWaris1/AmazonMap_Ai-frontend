@@ -1,20 +1,16 @@
 import React from 'react';
-// Placeholder — replace with a screenshot of the publish / error-repair queue.
+import StepCardAnimator from './StepCardAnimator';
 import step6Image from '../../assets/i6.png';
 import './Step6AmazonPublish.css';
 
 export default function Step6AmazonPublish() {
   return (
     <section className="wk-section wk-step wk-step--amazon wk-step--reverse" id="step-6">
-      
-      {/* Abstract Blobs added here */}
       <div className="wk-abstract-blob"></div>
       <div className="wk-abstract-blob-2"></div>
 
-      {/* wk-mobile-split added for mobile text/image splitting */}
       <div className="wk-container wk-step__grid wk-mobile-split">
-        
-        {/* Text Section (Mobile par pehle aayega) */}
+        {/* Text Section */}
         <div className="wk-step__copy">
           <p className="wk-eyebrow-num">06 — Amazon</p>
           <h2 className="wk-heading wk-step__title">Publish &amp; the error repair loop</h2>
@@ -30,13 +26,16 @@ export default function Step6AmazonPublish() {
           </p>
         </div>
 
-        {/* Image Section (Mobile par neeche aayega) */}
+        {/* Image Section */}
         <div className="wk-step__media">
-          <div className="wk-image-frame wk-step__image-frame">
-            <img src={step6Image} alt="Amazon publish queue with the error repair loop" />
-          </div>
+          <StepCardAnimator accent="amazon">
+            <img
+              src={step6Image}
+              alt="Amazon publish queue with the error repair loop"
+              draggable="false"
+            />
+          </StepCardAnimator>
         </div>
-
       </div>
     </section>
   );

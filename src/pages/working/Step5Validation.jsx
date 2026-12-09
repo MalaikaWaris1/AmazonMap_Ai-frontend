@@ -1,5 +1,5 @@
 import React from 'react';
-// Placeholder — replace with a visual of the seller-facing question flow.
+import StepCardAnimator from './StepCardAnimator';
 import step5Image from '../../assets/i5.png';
 import './Step5Validation.css';
 
@@ -25,9 +25,13 @@ export default function Step5Validation() {
         </div>
 
         <div className="wk-step__media">
-          <div className="wk-image-frame wk-step__image-frame">
-            <img src={step5Image} alt="Seller review chatbot resolving a validation question" />
-          </div>
+          <StepCardAnimator accent="shopify">
+            <img
+              src={step5Image}
+              alt="Seller review chatbot resolving a validation question"
+              draggable="false"
+            />
+          </StepCardAnimator>
         </div>
       </div>
     </section>

@@ -99,6 +99,9 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
   const [workspaces, setWorkspaces] = useState([]);
   const switcherRef = useRef(null);
 
+  // Mobile slide-over drawer mein icon-only compact mode off rakhein
+  const isCompact = collapsed && !mobileOpen;
+
   // Sync created workspaces list for quick switching
   useEffect(() => {
     try {
@@ -144,11 +147,14 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
   const currentTab = new URLSearchParams(search).get("tab") || "workspace";
   const isSettingsPath = pathname === "/dashboard/settings";
 
+  const isWorkspaceActive = isSettingsPath && currentTab === "workspace";
+  const isSecurityActive = isSettingsPath && currentTab === "security";
+
   return (
     <aside
       id="dashboard-sidebar"
       className={`sidebar ${mobileOpen ? "is-open" : ""} ${
-        collapsed ? "is-collapsed" : ""
+        isCompact ? "is-collapsed" : ""
       }`}
       aria-label="Pipeline navigation"
     >
@@ -183,9 +189,9 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
             type="button"
             className="sidebar-collapse-btn"
             onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!isCompact}
+            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
           >
             <ChevronRight size={15} className="sidebar-collapse-icon" />
           </button>
@@ -313,25 +319,49 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
         <button
           type="button"
           title="Workspace & connections"
+          aria-label="Workspace & connections"
           onClick={() => handleNavigate("/dashboard/settings?tab=workspace")}
-          className={`nav-item simple ${
-            isSettingsPath && currentTab === "workspace" ? "active" : ""
-          }`}
+          style={
+            isCompact
+              ? { justifyContent: "center", paddingInline: 0 }
+              : undefined
+          }
+          className={`nav-item simple ${isWorkspaceActive ? "active" : ""}`}
         >
-          <Store size={15} />
-          <span>Workspace &amp; connections</span>
+          {isCompact ? (
+            <span className={`step-num ${isWorkspaceActive ? "current" : ""}`}>
+              <Store size={15} />
+            </span>
+          ) : (
+            <>
+              <Store size={15} style={{ flexShrink: 0 }} />
+              <span>Workspace &amp; connections</span>
+            </>
+          )}
         </button>
 
         <button
           type="button"
           title="Account & security"
+          aria-label="Account & security"
           onClick={() => handleNavigate("/dashboard/settings?tab=security")}
-          className={`nav-item simple ${
-            isSettingsPath && currentTab === "security" ? "active" : ""
-          }`}
+          style={
+            isCompact
+              ? { justifyContent: "center", paddingInline: 0 }
+              : undefined
+          }
+          className={`nav-item simple ${isSecurityActive ? "active" : ""}`}
         >
-          <Settings size={15} />
-          <span>Account &amp; security</span>
+          {isCompact ? (
+            <span className={`step-num ${isSecurityActive ? "current" : ""}`}>
+              <Settings size={15} />
+            </span>
+          ) : (
+            <>
+              <Settings size={15} style={{ flexShrink: 0 }} />
+              <span>Account &amp; security</span>
+            </>
+          )}
         </button>
       </nav>
     </aside>
@@ -424,7 +454,7 @@ export function StepFooter({ to, label, stepIndex, back }) {
           {back.label}
         </button>
       ) : (
-        <span />
+        <span className="step-footer-spacer" />
       )}
       <button
         type="button"

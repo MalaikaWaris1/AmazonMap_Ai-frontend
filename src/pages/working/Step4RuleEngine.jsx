@@ -1,20 +1,16 @@
 import React from 'react';
-// Placeholder — replace with a visual of the Rule Engine's JSON output.
+import StepCardAnimator from './StepCardAnimator';
 import step4Image from '../../assets/i3.png';
 import './Step4RuleEngine.css';
 
 export default function Step4RuleEngine() {
   return (
     <section className="wk-section wk-step wk-step--rules wk-step--reverse" id="step-4">
-      
-      {/* CSS Blobs added here */}
       <div className="wk-abstract-blob"></div>
       <div className="wk-abstract-blob-2"></div>
 
-      {/* wk-mobile-split class added for mobile text/image splitting */}
       <div className="wk-container wk-step__grid wk-mobile-split">
-        
-        {/* Text Section (Mobile par pehle aayega) */}
+        {/* Text Section */}
         <div className="wk-step__copy">
           <p className="wk-eyebrow-num">04 — Rule Engine</p>
           <h2 className="wk-heading wk-step__title">
@@ -39,13 +35,16 @@ export default function Step4RuleEngine() {
           </p>
         </div>
 
-        {/* Image Section (Mobile par neeche aayega) */}
+        {/* Image Section */}
         <div className="wk-step__media">
-          <div className="wk-image-frame wk-step__image-frame">
-            <img src={step4Image} alt="Rule Engine constructing the Amazon JSON payload" />
-          </div>
+          <StepCardAnimator accent="amazon">
+            <img
+              src={step4Image}
+              alt="Rule Engine constructing the Amazon JSON payload"
+              draggable="false"
+            />
+          </StepCardAnimator>
         </div>
-
       </div>
     </section>
   );

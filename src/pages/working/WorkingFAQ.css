@@ -4,10 +4,13 @@
 .wk-faq {
   background: var(--bg-white);
   position: relative;
+  overflow-x: clip;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .wk-faq__heading {
-  font-family: 'dancing script';
+  font-family: 'Dancing Script', cursive, sans-serif;
   font-weight: 600;
   font-size: clamp(1.8rem, 2.8vw, 2.4rem);
   color: var(--ink);
@@ -41,18 +44,18 @@
 
 .wk-faq__col-line {
   position: absolute;
-  left: 9px; /* 20px rail ka exact center */
-  top: 10px; /* Pehle circle ka center (4px padding + 6px half-height) */
-  bottom: calc(100% - 100% + 10px);
-  height: calc(100% - 20px); /* 1st circle center se 2nd circle center tak continuous */
+  left: 9px;
+  top: 10px;
+  height: calc(100% - 20px);
   width: 2px;
   background: linear-gradient(
     180deg,
-    rgba(99, 91, 255, 0.35) 0%,
-    rgba(150, 191, 72, 0.3) 100%
+    rgba(99, 91, 255, 0.4) 0%,
+    rgba(150, 191, 72, 0.35) 100%
   );
   z-index: 1;
   pointer-events: none;
+  will-change: transform, opacity;
 }
 
 .wk-faq__item {
@@ -60,6 +63,9 @@
   display: flex;
   align-items: flex-start;
   gap: 18px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
 }
 
 /* Circle sits directly on the vertical line */
@@ -75,10 +81,26 @@
   border: 3px solid var(--ai-purple, #635bff);
   box-shadow: 0 0 0 4px rgba(99, 91, 255, 0.1);
   flex-shrink: 0;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.wk-faq__item:hover .wk-faq__indicator {
+  transform: scale(1.2);
+  border-color: #96bf48;
+  box-shadow: 0 0 0 6px rgba(150, 191, 72, 0.16);
 }
 
 .wk-faq__content {
   flex: 1;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.wk-faq__item:hover .wk-faq__content {
+  transform: translate3d(4px, 0, 0);
 }
 
 .wk-faq__question {
@@ -87,6 +109,11 @@
   color: var(--ink);
   font-size: 1.05rem;
   margin: 0 0 0.55em;
+  transition: color 0.22s ease;
+}
+
+.wk-faq__item:hover .wk-faq__question {
+  color: #124734;
 }
 
 .wk-faq__answer {
@@ -110,5 +137,16 @@
 
   .wk-faq__item {
     gap: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .wk-faq__question {
+    font-size: 1rem;
+  }
+
+  .wk-faq__answer {
+    font-size: 0.93rem;
+    line-height: 1.65;
   }
 }

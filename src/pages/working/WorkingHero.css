@@ -2,24 +2,22 @@
 @import './theme.css';
 
 .wk-hero {
-  position: relative; /* Wave ko bottom par fit karne ke liye zaroori hai */
+  position: relative;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  
-  /* Background ko Header ke peeche le jane ke liye */
-  margin-top: -90px; 
+  margin-top: -90px;
   padding-top: calc(clamp(72px, 11vw, 128px) + 90px);
-  
-  /* Wave ke liye neechay extra space rakhi hai taake content wave par na aaye */
-  padding-bottom: 180px; 
+  padding-bottom: 180px;
   overflow: visible;
+  overflow-x: clip;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-/* Content ko wave ke upar rakhne ke liye z index */
 .wk-hero-content {
   position: relative;
-  z-index: 3;
+  z-index: 5;
 }
 
 /* =========================================
@@ -27,7 +25,7 @@
 ========================================= */
 .hero-wave {
   position: absolute;
-  bottom: -2px; /* -2px diya hai taake bottom par koi white line/gap na bache */
+  bottom: -2px;
   left: 0;
   width: 100%;
   line-height: 0;
@@ -38,7 +36,7 @@
 .hero-wave svg {
   display: block;
   width: 100%;
-  height: 140px; /* Desktop par wave ki height */
+  height: 140px;
 }
 
 /* =========================================
@@ -49,14 +47,13 @@
   grid-template-columns: 1.05fr 0.95fr;
   gap: clamp(32px, 6vw, 64px);
   align-items: center;
-  margin-top: 150px;
-  transition: all 0.35s ease;
+  margin-top: 120px;
 }
 
-/* Theater Mode: Text hides and video takes wide full-container screen */
+/* Theater Mode: Safe top spacing so video never tucks behind navbar */
 .wk-hero__grid.is-theater-mode {
   grid-template-columns: 1fr;
-  margin-top: 50px;
+  margin-top: 84px;
 }
 
 .wk-hero__copy {
@@ -66,7 +63,7 @@
 .wk-hero__headline {
   font-family: 'Plus Jakarta Sans', var(--font-display), sans-serif;
   font-weight: 800;
-  font-size: clamp(2.25rem, 3.8vw, 3.25rem);
+  font-size: clamp(2.15rem, 3.8vw, 3.25rem);
   line-height: 1.13;
   color: var(--ink, #111827);
   margin: 0 0 0.55em;
@@ -94,6 +91,9 @@
 }
 
 .wk-hero__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.98rem;
@@ -103,12 +103,13 @@
   border-radius: 999px;
   text-decoration: none;
   box-shadow: 0 16px 30px -14px rgba(150, 191, 72, 0.55);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .wk-hero__cta:hover {
   background: #FF9900;
-  transform: translateY(-2px);
   box-shadow: 0 20px 34px -14px rgba(255, 153, 0, 0.55);
 }
 
@@ -123,11 +124,12 @@
 ========================================= */
 .wk-hero__media {
   position: relative;
+  min-width: 0;
 }
 
 .wk-hero__media.is-expanded {
   width: 100%;
-  max-width: 1040px;
+  max-width: 1020px;
   margin: 0 auto;
 }
 
@@ -135,19 +137,19 @@
   position: relative;
   border-radius: var(--radius-lg, 18px);
   overflow: hidden;
-  aspect-ratio: 16 / 11;
+  aspect-ratio: 16 / 10.5;
   background: linear-gradient(160deg, #635bff 0%, #100e28 100%);
-  box-shadow: var(--shadow-float, 0 20px 40px rgba(0,0,0,0.12));
-  animation: wkFloat 7s ease-in-out infinite;
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--shadow-float, 0 20px 40px rgba(0, 0, 0, 0.12));
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 /* Active Playing State (Wide Cinema Screen) */
 .wk-hero__video.is-playing {
-  animation: none;
-  aspect-ratio: 17 /8;
+  aspect-ratio: 16 / 8.5;
   background: #0b0f19;
-  border: 2px solid rgba(255, 153, 0, 0.45);
+  border: 2px solid rgba(255, 153, 0, 0.5);
   box-shadow: 0 28px 65px rgba(15, 23, 42, 0.35);
 }
 
@@ -173,6 +175,8 @@
 }
 
 .wk-hero__video-element {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -180,36 +184,40 @@
   background: #000000;
 }
 
-.wk-video-close-btn,
-.wk-video-back-top {
+/* Top-Right Overlay Controls Container (Always Clickable Above Video) */
+.wk-video-controls-overlay {
   position: absolute;
   top: 12px;
-  z-index: 5;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(15, 23, 42, 0.78);
-  color: #ffffff;
+  right: 12px;
+  z-index: 25;
   display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.wk-video-close-btn,
+.wk-video-back-top {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
   transition: background-color 0.2s ease, transform 0.2s ease;
-}
-
-.wk-video-close-btn {
-  right: 12px;
-}
-
-.wk-video-back-top {
-  right: 54px;
 }
 
 .wk-video-close-btn:hover,
 .wk-video-back-top:hover {
   background: #FF9900;
+  border-color: #FF9900;
   transform: scale(1.06);
 }
 
@@ -230,7 +238,13 @@
   align-items: center;
   justify-content: center;
   gap: 1.1rem;
-  background: linear-gradient(180deg, rgba(30, 27, 65, 0.15) 0%, rgba(16, 14, 40, 0.55) 100%);
+  padding: 16px;
+  text-align: center;
+  background: linear-gradient(
+    180deg,
+    rgba(30, 27, 65, 0.15) 0%,
+    rgba(16, 14, 40, 0.58) 100%
+  );
   backdrop-filter: blur(2px);
 }
 
@@ -239,18 +253,17 @@
   height: 74px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: background 0.2s ease;
 }
 
 .wk-hero__play:hover {
-  transform: scale(1.06);
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.25);
 }
 
 .wk-hero__play-triangle {
@@ -265,41 +278,44 @@
 .wk-hero__video-label {
   font-family: var(--font-body);
   font-size: 0.92rem;
-  color: rgba(255, 255, 255, 0.88);
-}
-
-@keyframes wkFloat {
-  0% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
-  100% { transform: translateY(0px); }
+  color: rgba(255, 255, 255, 0.9);
 }
 
 /* =========================================
-   Mobile Responsiveness (Small Screens)
+   Tablet & Mobile Responsiveness
 ========================================= */
 @media (max-width: 900px) {
   .wk-hero {
-    background-position: left center; 
-    padding-top: 140px; 
-    padding-bottom: 140px; 
+    background-position: left center;
+    padding-top: 165px;
+    padding-bottom: 120px;
   }
-  
+
+  /* Extra clearance when video expands so header & MW avatar NEVER overlap X button */
+  .wk-hero.is-video-expanded {
+    padding-top: 185px;
+  }
+
   .wk-hero__grid {
     grid-template-columns: 1fr;
-    gap: 40px;
-    margin-top: 80px;
+    gap: 32px;
+    margin-top: 40px;
   }
 
   .wk-hero__grid.is-theater-mode {
-    margin-top: 20px;
+    margin-top: 12px;
   }
-  
+
   .wk-hero__copy {
     max-width: 100%;
   }
 
   .wk-hero__headline {
-    font-size: 2.2rem;
+    font-size: 2.15rem;
+  }
+
+  .wk-hero__video.is-playing {
+    aspect-ratio: 16 / 9;
   }
 
   .hero-wave svg {
@@ -307,19 +323,85 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
+  .wk-hero {
+    padding-top: 155px;
+    padding-bottom: 96px;
+  }
+
+  .wk-hero.is-video-expanded {
+    padding-top: 175px;
+  }
+
+  .wk-hero__grid {
+    gap: 26px;
+    margin-top: 88px;
+  }
+
   .wk-hero__headline {
     font-size: 1.85rem;
   }
+
   .wk-hero__sub {
-    font-size: 1rem;
+    font-size: 0.97rem;
   }
+
+  .wk-hero__cta-row {
+    margin-top: 1.5rem;
+    gap: 0.9rem;
+  }
+
+  .wk-hero__cta {
+    padding: 0.75rem 1.35rem;
+    font-size: 0.92rem;
+  }
+
+  .wk-hero__play {
+    width: 60px;
+    height: 60px;
+  }
+
+  .wk-hero__play-triangle {
+    border-top-width: 10px;
+    border-bottom-width: 10px;
+    border-left-width: 16px;
+  }
+
+  .wk-hero__video-label {
+    font-size: 0.84rem;
+  }
+
+  .wk-video-controls-overlay {
+    top: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .wk-video-close-btn,
+  .wk-video-back-top {
+    width: 34px;
+    height: 34px;
+  }
+
   .hero-wave svg {
     height: 50px;
   }
+
   .wk-hero__video.is-floating-mini {
     width: 260px;
     bottom: 14px;
     right: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  .wk-hero__headline {
+    font-size: 1.62rem;
+  }
+
+  .wk-hero__video.is-floating-mini {
+    width: 225px;
+    bottom: 10px;
+    right: 10px;
   }
 }

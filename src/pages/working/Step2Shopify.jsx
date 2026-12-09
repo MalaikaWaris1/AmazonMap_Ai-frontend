@@ -1,23 +1,18 @@
 import React from 'react';
-// Yahan apne dashboard ki image lagayen
+import StepCardAnimator from './StepCardAnimator';
 import step2Image from '../../assets/i1.png';
-// Yahan apne Sellbrite jese textured blob PNG ka path dein
-// import blobTexture from '../../assets/blob-texture.png'; 
+// import blobTexture from '../../assets/blob-texture.png';
 import './Step2Shopify.css';
 
 export default function Step2Shopify() {
   return (
     <section className="wk-section wk-step wk-step--shopify wk-step--reverse" id="step-2">
-      
-      {/* Naya Image Background Texture (Bilkul Sellbrite jaisa) */}
       {/* <img src={blobTexture} alt="" className="wk-texture-blob" aria-hidden="true" /> */}
-{/* Naya Left Side Abstract Blob */}
-     <div className="wk-abstract-blob"></div>
+      <div className="wk-abstract-blob"></div>
       <div className="wk-abstract-blob-2"></div>
-      {/* Mobile par split karne ke liye special class add ki hai */}
+
       <div className="wk-container wk-step__grid wk-mobile-split">
-        
-        {/* TEXT SECTION (Zyada text ke liye khuli jagah) */}
+        {/* TEXT SECTION */}
         <div className="wk-step__copy">
           <p className="wk-eyebrow-num">02 — Shopify</p>
           <h2 className="wk-heading wk-step__title">Connection &amp; data cleaning</h2>
@@ -42,11 +37,14 @@ export default function Step2Shopify() {
 
         {/* IMAGE SECTION */}
         <div className="wk-step__media">
-          <div className="wk-image-frame wk-step__image-frame">
-            <img src={step2Image} alt="Data-Health Dashboard showing cleaned Shopify product data" />
-          </div>
+          <StepCardAnimator accent="shopify">
+            <img
+              src={step2Image}
+              alt="Data-Health Dashboard showing cleaned Shopify product data"
+              draggable="false"
+            />
+          </StepCardAnimator>
         </div>
-
       </div>
     </section>
   );

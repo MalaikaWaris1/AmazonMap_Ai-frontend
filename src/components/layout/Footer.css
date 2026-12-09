@@ -6,7 +6,7 @@
 ================================== */
 .footer-section {
   position: relative;
-  background-color: rgba(238, 166, 94, 0.314); /* Amazon ka standard soft dark theme color */
+  background-color: rgba(238, 166, 94, 0.314);
   color: #ffffff;
   font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
   padding-top: 50px; 
@@ -15,7 +15,7 @@
 
 /* Floating CTA Card Wrapper */
 .footer-card-wrapper {
-  max-width: 1000px; /* Width ko compact kar diya hai */
+  max-width: 1000px;
   margin: 0 auto;
   padding: 0 20px;
   position: relative;
@@ -31,11 +31,11 @@
   border-radius: 20px;
   display: flex;
   justify-content: space-between;
-  align-items: stretch; /* Taake image height equal le */
+  align-items: stretch;
   box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
   position: relative;
   overflow: hidden; 
-  padding: 0; /* Padding zero ki taake image border tak jaye */
+  padding: 0;
 }
 
 /* Left Side: Text & Button container */
@@ -64,7 +64,7 @@
 }
 
 .footer-cta-btn {
-  background-color: #ffffff; /* Clean white button */
+  background-color: #ffffff;
   color: #111111;
   border: none;
   padding: 12px 28px;
@@ -75,7 +75,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  width: fit-content; /* Sirf utni jagah lega jitna text hai */
+  width: fit-content;
   transition: all 0.3s ease;
 }
 
@@ -96,7 +96,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-top-left-radius: 100%; /* Left se circular curve */
+  border-top-left-radius: 100%;
   border-bottom-left-radius: 100%; 
 }
 
@@ -397,6 +397,7 @@
 
 /* Right Scrollable Content Panel */
 .legal-modal-right {
+  min-height: 0;
   padding: 48px 46px 38px 34px;
   overflow-y: auto;
   display: flex;
@@ -423,9 +424,8 @@
    Responsive Design for Footer
 ================================== */
 @media (max-width: 992px) {
-  /* Tablet Screens */
   .footer-cta-card {
-    flex-direction: row; /* Image ko right par hi rakhega */
+    flex-direction: row;
     align-items: stretch;
   }
   
@@ -442,10 +442,9 @@
   }
 
   .footer-cta-graphic {
-    width: 300px; /* Image area thora chota kiya */
+    width: 300px;
   }
 
-  /* Footer Links Layout */
   .footer-container {
     grid-template-columns: 1fr 1fr;
     gap: 30px;
@@ -453,9 +452,8 @@
 }
 
 @media (max-width: 768px) {
-  /* Mobile Screens */
   .footer-card-wrapper {
-    padding: 0 15px; /* Side spacing ko theek kiya taake card dab na jaye */
+    padding: 0 15px;
   }
 
   .footer-cta-card {
@@ -495,11 +493,10 @@
     border-bottom-left-radius: 100%; 
   }
 
-  /* Footer Links Mobile Layout FIX */
   .footer-container {
     display: grid;
-    grid-template-columns: 1fr 1fr; /* 2 Columns ka structure */
-    gap: 30px 15px; /* Upar-neechay 30px gap, side par 15px gap */
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 15px;
   }
 
   .brand-col {
@@ -516,29 +513,36 @@
     text-align: center;
   }
 
-  /* Responsive Split Modal for Tablets & Mobile */
+  /* Responsive Split Modal for Tablets & Mobile (Fixes Bottom Text Clipping) */
   .legal-modal-backdrop {
     padding: 14px;
   }
 
   .legal-modal-card {
-    grid-template-columns: 1fr;
-    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    max-height: 88vh;
+    max-height: 88dvh;
     border-radius: 20px;
+    overflow: hidden;
   }
 
   .legal-modal-left {
+    flex-shrink: 0;
     border-top-right-radius: 0;
-    border-bottom-right-radius: 36px;
-    border-bottom-left-radius: 36px;
+    border-bottom-right-radius: 32px;
+    border-bottom-left-radius: 32px;
     border-right: none;
     border-bottom: 1px solid rgba(150, 191, 72, 0.22);
-    padding: 26px 48px 22px 22px;
-    gap: 8px;
+    padding: 22px 48px 18px 20px;
+    gap: 6px;
   }
 
   .legal-modal-title {
-    font-size: 40px;
+    font-size: clamp(30px, 8.5vw, 40px);
+    line-height: 1.12;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
   }
 
   .legal-modal-title span {
@@ -547,10 +551,22 @@
 
   .legal-modal-left-desc {
     font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .legal-modal-seal {
+    margin-top: 4px;
+    padding: 5px 10px;
+    font-size: 11px;
   }
 
   .legal-modal-right {
-    padding: 22px 22px 26px 22px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 20px 20px 28px 20px;
     gap: 16px;
   }
 }
@@ -561,6 +577,8 @@
   }
 
   .legal-modal-card {
+    max-height: 90vh;
+    max-height: 90dvh;
     border-radius: 18px;
   }
 
@@ -572,17 +590,17 @@
   }
 
   .legal-modal-left {
-    padding: 20px 44px 18px 18px;
-    border-bottom-right-radius: 28px;
-    border-bottom-left-radius: 28px;
+    padding: 18px 44px 16px 18px;
+    border-bottom-right-radius: 26px;
+    border-bottom-left-radius: 26px;
   }
 
   .legal-modal-title {
-    font-size: 34px;
+    font-size: clamp(27px, 8vw, 34px);
   }
 
   .legal-modal-right {
-    padding: 18px 18px 22px 18px;
+    padding: 18px 18px 28px 18px;
     gap: 14px;
   }
 
@@ -596,7 +614,6 @@
 }
 
 @media (max-width: 400px) {
-  /* Extra Small Mobile (iPhone SE etc) */
   .footer-cta-content h2 {
     font-size: 16px;
   }

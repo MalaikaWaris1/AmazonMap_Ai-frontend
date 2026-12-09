@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion, useInView } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -39,6 +40,143 @@ import { usePipeline } from "../../context/PipelineContext.jsx";
 import shopifyLogoAsset from "../../assets/shopify-logo.png";
 import amazonLogoAsset from "../../assets/amazon-logo.png";
 import "./DashboardPage.css";
+
+const ULTRA_SMOOTH_EASE = [0.16, 1, 0.3, 1];
+
+// Triggers only when the user actually scrolls to that specific section
+const STRICT_VIEWPORT = {
+  once: true,
+  amount: 0.35,
+  margin: "-70px",
+};
+
+const gpuLayerStyle = {
+  willChange: "transform, opacity",
+  backfaceVisibility: "hidden",
+  WebkitBackfaceVisibility: "hidden",
+};
+
+const calmSpring = {
+  type: "spring",
+  stiffness: 180,
+  damping: 26,
+  mass: 0.9,
+};
+
+const headerStaggerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.18,
+      delayChildren: 0.08,
+    },
+  },
+};
+
+const headerItemVariants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 1.05,
+      ease: ULTRA_SMOOTH_EASE,
+    },
+  },
+};
+
+const metricsGridVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.18,
+      delayChildren: 0.15,
+    },
+  },
+};
+
+const metricCardVariants = {
+  hidden: { opacity: 0, y: 22 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 1.05,
+      ease: ULTRA_SMOOTH_EASE,
+    },
+  },
+};
+
+const stagesGridVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.14,
+      delayChildren: 0.12,
+    },
+  },
+};
+
+const stageCardVariants = {
+  hidden: { opacity: 0, y: 24 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 1.05,
+      ease: ULTRA_SMOOTH_EASE,
+    },
+  },
+};
+
+const activityListVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.15,
+      delayChildren: 0.2,
+    },
+  },
+};
+
+const activityItemVariants = {
+  hidden: { opacity: 0, x: -16 },
+  visible: {
+    opacity: 1,
+    x: 0,
+    transition: {
+      duration: 0.9,
+      ease: ULTRA_SMOOTH_EASE,
+    },
+  },
+};
+
+const accountsGridVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.18,
+      delayChildren: 0.15,
+    },
+  },
+};
+
+const accountCardVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 1.0,
+      ease: ULTRA_SMOOTH_EASE,
+    },
+  },
+};
 
 function ShopifyBrandIcon({ height = 18, className = "" }) {
   return (
@@ -158,6 +296,25 @@ export default function DashboardPage() {
   const [connectedAccounts, setConnectedAccounts] = useState(null);
   const [accountsError, setAccountsError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+
+  // Dedicated section refs so animations stay paused until user scrolls to them
+  const throughputRef = useRef(null);
+  const healthRef = useRef(null);
+  const stagesSectionRef = useRef(null);
+  const categoryCardRef = useRef(null);
+  const activityCardRef = useRef(null);
+  const accountsSectionRef = useRef(null);
+
+  const isThroughputInView = useInView(throughputRef, STRICT_VIEWPORT);
+  const isHealthInView = useInView(healthRef, STRICT_VIEWPORT);
+  const isStagesInView = useInView(stagesSectionRef, {
+    once: true,
+    amount: 0.2,
+    margin: "-60px",
+  });
+  const isCategoryInView = useInView(categoryCardRef, STRICT_VIEWPORT);
+  const isActivityInView = useInView(activityCardRef, STRICT_VIEWPORT);
+  const isAccountsInView = useInView(accountsSectionRef, STRICT_VIEWPORT);
 
   const navigate = useNavigate();
   const { accessToken } = useAuth();
@@ -596,9 +753,19 @@ export default function DashboardPage() {
       breadcrumb={["Pipeline", "Step 3", "Dashboard overview"]}
     >
       <div className="dash-page">
-        <div className="dash-heading">
+        {/* 1. Command Center Header */}
+        <motion.div
+          className="dash-heading"
+          variants={headerStaggerVariants}
+          initial="hidden"
+          animate="visible"
+        >
           <div>
-            <div className="dash-channel-bridge">
+            <motion.div
+              className="dash-channel-bridge"
+              style={gpuLayerStyle}
+              variants={headerItemVariants}
+            >
               <span className="dash-brand-pill is-shopify">
                 <ShopifyBrandIcon height={18} />
                 <span>Shopify</span>
@@ -608,24 +775,46 @@ export default function DashboardPage() {
                 <AmazonBrandIcon height={18} />
                 <span>Amazon SP-API</span>
               </span>
-            </div>
-            <h2>Shopify → Amazon at a glance</h2>
-            <p className="text-muted">
+            </motion.div>
+            <motion.h2 style={gpuLayerStyle} variants={headerItemVariants}>
+              Shopify → Amazon at a glance
+            </motion.h2>
+            <motion.p
+              className="text-muted"
+              style={gpuLayerStyle}
+              variants={headerItemVariants}
+            >
               Your catalog, from Shopify GraphQL import through live Amazon
               listings.
-            </p>
+            </motion.p>
           </div>
-          <button
+          <motion.button
             className="btn btn-outline dash-icon-btn"
             aria-label="Refresh dashboard"
             title="Refresh dashboard"
             onClick={() => setRefresh((n) => n + 1)}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.94 }}
+            transition={calmSpring}
           >
-            <RefreshCw size={16} />
-          </button>
-        </div>
+            <motion.span
+              style={{ display: "inline-flex" }}
+              animate={{ rotate: refresh * 360 }}
+              transition={{ duration: 0.9, ease: ULTRA_SMOOTH_EASE }}
+            >
+              <RefreshCw size={16} />
+            </motion.span>
+          </motion.button>
+        </motion.div>
 
-        <div className="dash-toolbar">
+        {/* 2. Live Status & Period Toolbar */}
+        <motion.div
+          className="dash-toolbar"
+          style={gpuLayerStyle}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1.0, delay: 0.25, ease: ULTRA_SMOOTH_EASE }}
+        >
           <span className="dash-live-badge">
             <i className="dash-live" /> Live workspace data ·{" "}
             {range === "weekly" ? "Last 7 days" : "Last 4 weeks"}
@@ -646,47 +835,76 @@ export default function DashboardPage() {
               </button>
             ))}
           </div>
-        </div>
+        </motion.div>
 
-        <section className="dash-metrics" aria-label="Key metrics">
-          {insights
-            ? insights.summary.map((metric) => (
-                <div
-                  className={`card pad dash-metric dash-metric--${metric.tone}`}
-                  key={metric.label}
-                >
-                  <div className="dash-row">
-                    <p className="label-caps">{metric.label}</p>
-                    <span className={`dash-tone dash-${metric.tone}`}>
-                      {metric.direction === "up" ? (
-                        <ArrowUpRight size={17} />
-                      ) : (
-                        <ArrowDownRight size={17} />
-                      )}
-                    </span>
-                  </div>
-                  <strong>{metric.value}</strong>
-                  <p className="text-xs text-muted">
-                    <span
-                      className={
-                        metric.tone === "destructive"
-                          ? "text-danger"
-                          : metric.tone === "amazon"
-                          ? "text-amazon"
-                          : "text-shopify"
-                      }
-                    >
-                      {metric.change}
-                    </span>{" "}
-                    in active workspace
-                  </p>
+        {/* 3. Top 4 KPI Metric Cards */}
+        {insights ? (
+          <motion.section
+            className="dash-metrics"
+            aria-label="Key metrics"
+            variants={metricsGridVariants}
+            initial="hidden"
+            animate="visible"
+          >
+            {insights.summary.map((metric) => (
+              <motion.div
+                className={`card pad dash-metric dash-metric--${metric.tone}`}
+                key={metric.label}
+                style={gpuLayerStyle}
+                variants={metricCardVariants}
+                whileHover={{ y: -4 }}
+                transition={calmSpring}
+              >
+                <div className="dash-row">
+                  <p className="label-caps">{metric.label}</p>
+                  <span className={`dash-tone dash-${metric.tone}`}>
+                    {metric.direction === "up" ? (
+                      <ArrowUpRight size={17} />
+                    ) : (
+                      <ArrowDownRight size={17} />
+                    )}
+                  </span>
                 </div>
-              ))
-            : [0, 1, 2, 3].map((i) => <Skeleton key={i} height={144} />)}
-        </section>
+                <strong>{metric.value}</strong>
+                <p className="text-xs text-muted">
+                  <span
+                    className={
+                      metric.tone === "destructive"
+                        ? "text-danger"
+                        : metric.tone === "amazon"
+                        ? "text-amazon"
+                        : "text-shopify"
+                    }
+                  >
+                    {metric.change}
+                  </span>{" "}
+                  in active workspace
+                </p>
+              </motion.div>
+            ))}
+          </motion.section>
+        ) : (
+          <section className="dash-metrics" aria-label="Key metrics">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} height={144} />
+            ))}
+          </section>
+        )}
 
+        {/* 4. Performance Charts Grid (Animates only when scrolled into view) */}
         <section className="dash-chart-grid" aria-label="Performance charts">
-          <div className="card pad dash-chart">
+          <motion.div
+            ref={throughputRef}
+            className="card pad dash-chart"
+            style={gpuLayerStyle}
+            initial={{ opacity: 0, y: 28 }}
+            animate={
+              isThroughputInView
+                ? { opacity: 1, y: 0 }
+                : { opacity: 0, y: 28 }
+            }
+            transition={{ duration: 1.1, ease: ULTRA_SMOOTH_EASE }}
+          >
             <div className="dash-card-head">
               <div>
                 <p className="label-caps">Pipeline throughput</p>
@@ -702,7 +920,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="dash-plot">
-              {insights ? (
+              {insights && isThroughputInView ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={insights.throughput}
@@ -771,6 +989,8 @@ export default function DashboardPage() {
                       stroke="#008060"
                       fill="url(#dashboard-shopify-import)"
                       strokeWidth={2.2}
+                      animationDuration={1200}
+                      animationEasing="ease-out"
                     />
                     <Area
                       type="monotone"
@@ -779,6 +999,8 @@ export default function DashboardPage() {
                       stroke="#96bf48"
                       fill="transparent"
                       strokeWidth={2}
+                      animationDuration={1350}
+                      animationEasing="ease-out"
                     />
                     <Area
                       type="monotone"
@@ -787,6 +1009,8 @@ export default function DashboardPage() {
                       stroke="#ff9900"
                       fill="url(#dashboard-amazon-publish)"
                       strokeWidth={2.2}
+                      animationDuration={1500}
+                      animationEasing="ease-out"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -794,14 +1018,23 @@ export default function DashboardPage() {
                 <Skeleton height="100%" />
               )}
             </div>
-          </div>
+          </motion.div>
 
-          <div className="card pad dash-health">
+          <motion.div
+            ref={healthRef}
+            className="card pad dash-health"
+            style={gpuLayerStyle}
+            initial={{ opacity: 0, y: 28 }}
+            animate={
+              isHealthInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }
+            }
+            transition={{ duration: 1.1, delay: 0.16, ease: ULTRA_SMOOTH_EASE }}
+          >
             <p className="label-caps">Listing health</p>
             <h3>Publication mix</h3>
             <p className="text-muted">Current workspace snapshot</p>
             <div className="dash-donut">
-              {insights ? (
+              {insights && isHealthInView ? (
                 <>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -813,6 +1046,8 @@ export default function DashboardPage() {
                         outerRadius={83}
                         paddingAngle={3}
                         stroke="none"
+                        animationDuration={1250}
+                        animationEasing="ease-out"
                       >
                         {insights.health.map((item) => (
                           <Cell
@@ -849,20 +1084,44 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </motion.div>
         </section>
 
-        <section aria-label="Pipeline stages">
-          <div className="dash-section-title">
+        {/* 5. 7 Pipeline Workflow Stage Cards (Animates only when scrolled into view) */}
+        <section ref={stagesSectionRef} aria-label="Pipeline stages">
+          <motion.div
+            className="dash-section-title"
+            style={gpuLayerStyle}
+            initial={{ opacity: 0, y: 20 }}
+            animate={
+              isStagesInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }
+            }
+            transition={{ duration: 1.0, ease: ULTRA_SMOOTH_EASE }}
+          >
             <p className="label-caps">Workflow status</p>
             <h3>Every step, in one view</h3>
-          </div>
-          <div className="dash-stages">
-            {insights
-              ? insights.stages.map((stage, i) => (
-                  <div
+          </motion.div>
+
+          {insights ? (
+            <motion.div
+              className="dash-stages"
+              variants={stagesGridVariants}
+              initial="hidden"
+              animate={isStagesInView ? "visible" : "hidden"}
+            >
+              {insights.stages.map((stage, i) => {
+                const progressPct = Math.min(
+                  100,
+                  (stage.count / stage.total) * 100
+                );
+                return (
+                  <motion.div
                     className={`card pad dash-stage dash-stage--${stage.tone}`}
                     key={stage.label}
+                    style={gpuLayerStyle}
+                    variants={stageCardVariants}
+                    whileHover={{ y: -4 }}
+                    transition={calmSpring}
                   >
                     <div className="dash-row">
                       <span className={`dash-tone dash-${stage.tone}`}>
@@ -880,12 +1139,17 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <div className="dash-track">
-                      <div
+                      <motion.div
+                        initial={{ width: "0%" }}
+                        animate={{
+                          width: isStagesInView ? `${progressPct}%` : "0%",
+                        }}
+                        transition={{
+                          duration: 1.35,
+                          delay: 0.25 + i * 0.1,
+                          ease: ULTRA_SMOOTH_EASE,
+                        }}
                         style={{
-                          width: `${Math.min(
-                            100,
-                            (stage.count / stage.total) * 100
-                          )}%`,
                           background: colors[stage.tone] || "#008060",
                         }}
                       />
@@ -896,21 +1160,36 @@ export default function DashboardPage() {
                     >
                       View stage <ArrowRight size={15} />
                     </button>
-                  </div>
-                ))
-              : [0, 1, 2, 3, 4, 5, 6].map((i) => (
-                  <Skeleton key={i} height={225} />
-                ))}
-          </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          ) : (
+            <div className="dash-stages">
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                <Skeleton key={i} height={225} />
+              ))}
+            </div>
+          )}
         </section>
 
+        {/* 6. Bottom Analytics (Listings by Category) & Recent Activity Feed */}
         <section className="dash-bottom-grid" aria-label="Catalog and activity">
-          <div className="card pad dash-chart">
+          <motion.div
+            ref={categoryCardRef}
+            className="card pad dash-chart"
+            style={gpuLayerStyle}
+            initial={{ opacity: 0, y: 28 }}
+            animate={
+              isCategoryInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }
+            }
+            transition={{ duration: 1.15, ease: ULTRA_SMOOTH_EASE }}
+          >
             <p className="label-caps">Catalog distribution</p>
             <h3>Listings by category</h3>
             <p className="text-muted">Mapped Amazon product types</p>
             <div className="dash-bars">
-              {insights ? (
+              {insights && isCategoryInView ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={insights.categories}
@@ -956,6 +1235,9 @@ export default function DashboardPage() {
                       fill="url(#dashboard-category-bar)"
                       radius={[0, 6, 6, 0]}
                       barSize={18}
+                      animationBegin={180}
+                      animationDuration={1300}
+                      animationEasing="ease-out"
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -963,30 +1245,63 @@ export default function DashboardPage() {
                 <Skeleton height="100%" />
               )}
             </div>
-          </div>
+          </motion.div>
 
-          <div className="card pad dash-activity">
+          <motion.div
+            ref={activityCardRef}
+            className="card pad dash-activity"
+            style={gpuLayerStyle}
+            initial={{ opacity: 0, y: 28 }}
+            animate={
+              isActivityInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }
+            }
+            transition={{ duration: 1.15, delay: 0.16, ease: ULTRA_SMOOTH_EASE }}
+          >
             <p className="label-caps">Recent activity</p>
             <h3>What changed lately</h3>
-            <div>
-              {activity
-                ? activity.map((event) => (
-                    <div className="dash-event" key={event.id}>
-                      <i className={`tone tone-${event.tone}`} />
-                      <div>
-                        <p>{event.message}</p>
-                        <p className="text-xs text-muted">{event.time}</p>
-                      </div>
+            {activity ? (
+              <motion.div
+                variants={activityListVariants}
+                initial="hidden"
+                animate={isActivityInView ? "visible" : "hidden"}
+              >
+                {activity.map((event) => (
+                  <motion.div
+                    className="dash-event"
+                    key={event.id}
+                    style={gpuLayerStyle}
+                    variants={activityItemVariants}
+                  >
+                    <i className={`tone tone-${event.tone}`} />
+                    <div>
+                      <p>{event.message}</p>
+                      <p className="text-xs text-muted">{event.time}</p>
                     </div>
-                  ))
-                : [0, 1, 2, 3, 4].map((i) => (
-                    <Skeleton key={i} height={40} />
-                  ))}
-            </div>
-          </div>
+                  </motion.div>
+                ))}
+              </motion.div>
+            ) : (
+              <div>
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} height={40} />
+                ))}
+              </div>
+            )}
+          </motion.div>
         </section>
 
-        <section className="account-section" aria-label="Account connections">
+        {/* 7. Account Connections (Animates only when scrolled into view) */}
+        <motion.section
+          ref={accountsSectionRef}
+          className="account-section"
+          aria-label="Account connections"
+          style={gpuLayerStyle}
+          initial={{ opacity: 0, y: 26 }}
+          animate={
+            isAccountsInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }
+          }
+          transition={{ duration: 1.1, ease: ULTRA_SMOOTH_EASE }}
+        >
           <div className="account-brand-accent" aria-hidden="true" />
           <div className="account-section-header">
             <div>
@@ -1000,13 +1315,16 @@ export default function DashboardPage() {
               </div>
               <p>Connected sales channels used to read and publish your catalog</p>
             </div>
-            <button
+            <motion.button
               type="button"
               className="account-manage"
               onClick={() => navigate("/dashboard/settings")}
+              whileHover={{ x: 3 }}
+              whileTap={{ scale: 0.98 }}
+              transition={calmSpring}
             >
               Manage accounts <ArrowUpRight size={16} />
-            </button>
+            </motion.button>
           </div>
 
           {accountsError ? (
@@ -1020,20 +1338,29 @@ export default function DashboardPage() {
               No Shopify or Amazon account connected yet.
             </p>
           ) : (
-            <div className="account-grid">
+            <motion.div
+              className="account-grid"
+              variants={accountsGridVariants}
+              initial="hidden"
+              animate={isAccountsInView ? "visible" : "hidden"}
+            >
               {connectedAccounts.map((account) => {
                 const isShopify = account.name
                   .toLowerCase()
                   .includes("shopify");
 
                 return (
-                  <article
+                  <motion.article
                     className={`account-item ${
                       isShopify
                         ? "account-item--shopify"
                         : "account-item--amazon"
                     }`}
                     key={account.name}
+                    style={gpuLayerStyle}
+                    variants={accountCardVariants}
+                    whileHover={{ y: -3 }}
+                    transition={calmSpring}
                   >
                     <span
                       className={`account-icon ${
@@ -1071,18 +1398,27 @@ export default function DashboardPage() {
                     >
                       <CheckCircle2 size={14} /> Active
                     </span>
-                  </article>
+                  </motion.article>
                 );
               })}
-            </div>
+            </motion.div>
           )}
-        </section>
+        </motion.section>
 
-        <StepFooter
-          to="/dashboard/import"
-          label="Continue to Shopify Import"
-          stepIndex={3}
-        />
+        {/* 8. Step Footer */}
+        <motion.div
+          style={gpuLayerStyle}
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 1.0, ease: ULTRA_SMOOTH_EASE }}
+        >
+          <StepFooter
+            to="/dashboard/import"
+            label="Continue to Shopify Import"
+            stepIndex={3}
+          />
+        </motion.div>
       </div>
     </AppShell>
   );

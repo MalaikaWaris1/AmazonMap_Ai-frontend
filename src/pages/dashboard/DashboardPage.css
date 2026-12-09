@@ -1,7 +1,7 @@
 .dash-page {
   --shopify-emerald: #008060;
   --shopify-lime: #96bf48;
-  --shopify-leaf: #96bf48;
+  --shopify-leaf: var(--shopify-lime);
   --shopify-tint: #eff8f4;
   --shopify-border: rgba(0, 128, 96, 0.24);
 
@@ -17,6 +17,7 @@
   gap: 24px;
 }
 
+/* ================= HEADER & TOOLBAR ================= */
 .dash-heading,
 .dash-toolbar,
 .dash-row {
@@ -32,9 +33,19 @@
   padding-bottom: 22px;
 }
 
+.dash-heading h2 {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--amazon-ink);
+  line-height: 1.2;
+  margin: 4px 0 6px;
+}
+
 .dash-channel-bridge {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
 }
@@ -72,17 +83,7 @@
   max-width: 100%;
   object-fit: contain;
   flex-shrink: 0;
-  mix-blend-mode: multiply; /* White background ko bilkul khatam kar dega */
-}
-
-
-.dash-heading h2 {
-  font-size: 28px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  color: var(--amazon-ink);
-  line-height: 1.2;
-  margin: 4px 0 6px;
+  mix-blend-mode: multiply;
 }
 
 .dash-icon-btn {
@@ -124,8 +125,8 @@
   border-radius: 50%;
   background: var(--shopify-emerald);
   box-shadow: 0 0 0 3px rgba(0, 128, 96, 0.18);
+  flex-shrink: 0;
 }
-
 
 .dash-segmented button.on {
   background: var(--amazon-orange);
@@ -252,6 +253,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -338,7 +340,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ================= 7 PIPELINE STAGE CARDS ================= */
+/* ================= PIPELINE STAGE CARDS ================= */
 .dash-section-title {
   margin-bottom: 16px;
 }
@@ -419,14 +421,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--shopify-emerald);
-  font-weight: 650;
-  font-size: 12.5px;
   align-self: flex-start;
   margin-top: 16px;
-  background: transparent;
-  border: 0;
   padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--shopify-emerald);
+  font-size: 12.5px;
+  font-weight: 650;
   cursor: pointer;
 }
 
@@ -446,7 +448,7 @@
   text-decoration: underline;
 }
 
-/* ================= BOTTOM GRID & ACTIVITY ================= */
+/* ================= BOTTOM GRID & RECENT ACTIVITY ================= */
 .dash-bottom-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -459,40 +461,127 @@
   margin-top: 24px;
 }
 
+.dash-activity {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 22px;
+}
+
+.dash-activity > div:first-child {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
 .dash-activity > div:last-child {
-  margin-top: 16px;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
 }
 
 .dash-event {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  border-bottom: 1px solid var(--border);
-  padding: 12px 0;
+  gap: 14px;
+  padding: 13px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  transition: background-color 0.16s ease;
 }
 
 .dash-event:last-child {
-  border: 0;
+  border-bottom: 0;
+  padding-bottom: 6px;
 }
 
+.dash-event:hover {
+  background: #f8fafc;
+}
+
+/* Vertical Timeline Connector Line */
+.dash-event:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 28px;
+  bottom: -18px;
+  width: 2px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* Glowing Status Dots */
+.dash-event .tone {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 5px;
+  background: #94a3b8;
+  box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.16);
+}
+
+.dash-event .tone-destructive,
+.dash-event .tone-danger,
+.dash-event .tone-error {
+  background: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.14);
+}
+
+.dash-event .tone-shopify,
+.dash-event .tone-success,
+.dash-event .tone-primary {
+  background: var(--shopify-emerald);
+  box-shadow: 0 0 0 4px rgba(0, 128, 96, 0.14);
+}
+
+.dash-event .tone-shopifyLime {
+  background: var(--shopify-lime);
+  box-shadow: 0 0 0 4px rgba(150, 191, 72, 0.18);
+}
+
+.dash-event .tone-amazon,
+.dash-event .tone-warning {
+  background: var(--amazon-orange);
+  box-shadow: 0 0 0 4px rgba(255, 153, 0, 0.16);
+}
+
+.dash-event .tone-amazonDark,
+.dash-event .tone-info {
+  background: var(--amazon-navy);
+  box-shadow: 0 0 0 4px rgba(35, 47, 62, 0.14);
+}
+
+/* Event Message & Timestamp */
 .dash-event > div {
+  flex: 1;
   min-width: 0;
 }
 
-.dash-event .tone {
-  flex-shrink: 0;
-  margin-top: 6px;
+.dash-event > div p:first-child {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.48;
+  color: var(--amazon-ink);
+  overflow-wrap: break-word;
 }
 
-.dash-event .tone-shopify {
-  background: var(--shopify-emerald);
+.dash-event > div p:last-child,
+.dash-event > div small,
+.dash-event > div span {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
-.dash-event .tone-amazon {
-  background: var(--amazon-orange);
-}
-
-/* ================= ACCOUNT CONNECTIONS (OFFICIAL LOGOS) ================= */
+/* ================= ACCOUNT CONNECTIONS ================= */
 .account-section {
   position: relative;
   overflow: hidden;
@@ -533,6 +622,7 @@
 }
 
 .account-ws-tag {
+  max-width: 100%;
   padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -540,6 +630,7 @@
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
+  overflow-wrap: break-word;
 }
 
 .account-section-header h3 {
@@ -558,11 +649,12 @@
 .account-manage {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 7px 12px;
+  padding: 8px 14px;
   background: #ffffff;
   color: var(--amazon-ink);
   font: inherit;
@@ -590,7 +682,7 @@
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: #ffffff;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -615,7 +707,6 @@
   padding: 8px 10px;
 }
 
-/* Crisp light-tinted logo frames so both SVG & PNG brand assets pop cleanly */
 .account-shopify {
   background: var(--shopify-tint);
   border: 1px solid var(--shopify-border);
@@ -650,6 +741,7 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
+  line-height: 1.3;
 }
 
 .account-api.is-shopify {
@@ -665,10 +757,10 @@
 }
 
 .account-info p {
-  overflow: hidden;
   margin: 7px 0 0;
   color: var(--muted-foreground);
   font-size: 13px;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -683,6 +775,7 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .account-status.is-shopify {
@@ -703,6 +796,7 @@
   font-size: 14px;
 }
 
+/* ================= RESPONSIVE BREAKPOINTS ================= */
 @media (max-width: 1100px) {
   .dash-metrics,
   .dash-stages {
@@ -722,33 +816,105 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .dash-heading {
+    align-items: flex-start;
+  }
+
   .dash-heading h2 {
     font-size: 23px;
   }
+
+  .dash-plot {
+    height: 240px;
+  }
+
+  .dash-bars {
+    height: 225px;
+  }
 }
 
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .account-section {
-    padding: 20px;
+    padding: 18px 16px;
   }
 
   .account-section-header {
     flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .account-section-header h3 {
+    font-size: 18px;
+  }
+
+  .account-section-header p {
+    font-size: 13px;
+  }
+
+  .account-manage {
+    width: 100%;
+    padding: 9px 14px;
+  }
+
+  .account-grid {
     gap: 12px;
   }
 
   .account-item {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding: 15px;
+    display: grid;
+    grid-template-columns: 50px 1fr;
+    grid-template-areas:
+      "icon status"
+      "info info";
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .account-icon {
+    grid-area: icon;
+    width: 50px;
+    height: 44px;
+    padding: 6px 8px;
+    border-radius: 10px;
   }
 
   .account-status {
-    margin-left: 68px;
+    grid-area: status;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .account-info {
+    grid-area: info;
+    width: 100%;
+    padding-top: 2px;
+  }
+
+  .account-name-line {
+    gap: 6px;
+  }
+
+  .account-name-line h4 {
+    font-size: 16px;
+  }
+
+  .account-info p {
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+    line-height: 1.45;
+    margin-top: 6px;
   }
 }
 
 @media (max-width: 520px) {
+  .dash-page {
+    gap: 18px;
+  }
+
   .dash-metrics,
   .dash-stages {
     grid-template-columns: minmax(0, 1fr);
@@ -756,5 +922,24 @@
 
   .dash-heading h2 {
     font-size: 20px;
+  }
+
+  .dash-live-badge {
+    font-size: 11.5px;
+    padding: 5px 10px;
+  }
+
+  .dash-event {
+    padding: 12px 6px;
+    margin: 0 -6px;
+    gap: 12px;
+  }
+
+  .dash-event:not(:last-child)::before {
+    left: 10px;
+  }
+
+  .dash-event > div p:first-child {
+    font-size: 13px;
   }
 }

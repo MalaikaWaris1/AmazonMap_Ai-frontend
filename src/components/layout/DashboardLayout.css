@@ -1,10 +1,10 @@
 .shell {
   display: flex;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
   background: #f8fafc;
   z-index: 9999;
   overflow: hidden;
@@ -97,6 +97,7 @@
   border-right: 1px solid #e2e8f0;
   position: relative;
   height: 100vh;
+  height: 100dvh;
   transition: width 0.24s cubic-bezier(0.25, 1, 0.5, 1);
   will-change: width;
   overflow: visible;
@@ -256,6 +257,7 @@
   top: calc(100% - 2px);
   left: 12px;
   width: 228px;
+  max-width: calc(100% - 24px);
   z-index: 100;
   background: #ffffff;
   border: 1px solid var(--border);
@@ -373,7 +375,7 @@
   background: #e6f7f1;
 }
 
-/* Pipeline Progress (Fixed Height so Nav Never Jumps Vertically & No Top Clipping) */
+/* Pipeline Progress */
 .sidebar-progress {
   height: 48px;
   padding: 6px 16px 12px;
@@ -415,9 +417,10 @@
   height: 8px;
 }
 
-/* Pipeline Nav (Consistent 42px Row Height & 16px Badge Offset) */
+/* Pipeline Nav */
 .sidebar-nav {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -536,7 +539,7 @@
   transition: opacity 0.14s ease 0.06s;
 }
 
-/* Section Divider (Fixed Height = Zero Vertical Jump) */
+/* Section Divider */
 .nav-section {
   height: 32px;
   padding: 12px 8px 4px;
@@ -565,7 +568,7 @@
   transition: opacity 0.16s ease;
 }
 
-/* Simple Nav Items with Matching 34px Icon Tile */
+/* Simple Nav Items */
 .nav-item.simple {
   color: var(--foreground);
   font-size: 12.5px;
@@ -614,7 +617,6 @@
     width: 68px;
   }
 
-  /* Keep exact same 16px left offset for brand icon */
   .sidebar.is-collapsed .brand.ws-switcher-btn {
     border-color: transparent;
     background: transparent;
@@ -627,7 +629,6 @@
     transition: opacity 0.08s ease;
   }
 
-  /* Progress collapses cleanly into a slim centered bar in the exact same 48px slot */
   .sidebar.is-collapsed .sidebar-progress {
     padding: 6px 18px 12px;
   }
@@ -639,7 +640,6 @@
     transition: opacity 0.08s ease, max-height 0.18s ease, margin 0.18s ease;
   }
 
-  /* Hide text smoothly without changing row heights or icon X/Y positions */
   .sidebar.is-collapsed .nav-text,
   .sidebar.is-collapsed .nav-icon,
   .sidebar.is-collapsed .nav-simple-label {
@@ -648,7 +648,6 @@
     transition: opacity 0.08s ease;
   }
 
-  /* Clean single-tile look in collapsed mode without layout shift */
   .sidebar.is-collapsed .nav-item {
     background: transparent;
     border-color: transparent;
@@ -673,9 +672,12 @@
 .shell-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
   position: relative;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .topbar {
@@ -683,15 +685,16 @@
   top: 0;
   z-index: 30;
   height: 64px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 0 24px;
-  /* background: #ffffff; */
   border-bottom: 1px solid var(--border);
 }
 
 .topbar-title {
+  flex: 1;
   min-width: 0;
 }
 
@@ -709,6 +712,8 @@
   gap: 4px;
   font-size: 12px;
   color: var(--muted-foreground);
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .breadcrumb span {
@@ -719,6 +724,7 @@
 
 .topbar-actions {
   margin-left: auto;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -774,6 +780,7 @@
   position: relative;
   width: 36px;
   height: 36px;
+  flex-shrink: 0;
   border: none;
   background: transparent;
   border-radius: 10px;
@@ -801,6 +808,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
+  flex-shrink: 0;
   padding: 4px 8px;
   border: none;
   background: transparent;
@@ -815,6 +823,7 @@
 .avatar {
   width: 32px;
   height: 32px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #96bf48;
   color: #ffffff;
@@ -843,13 +852,17 @@
 
 .content {
   flex: 1;
+  min-height: 0;
+  width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   padding: 24px;
 }
 
 .content-inner {
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   display: flex;
@@ -864,6 +877,10 @@
   gap: 16px;
   border-top: 1px solid var(--border);
   padding-top: 24px;
+}
+
+.step-footer-spacer {
+  display: inline-block;
 }
 
 /* Grids */
@@ -963,6 +980,7 @@
     bottom: 0;
     width: 284px;
     max-width: 85vw;
+    height: 100vh;
     height: 100dvh;
     z-index: 90;
     background: linear-gradient(180deg, #c0e4d2 0%, #f7f9fb 55%, #f4e5d2 100%);
@@ -999,7 +1017,11 @@
   }
 
   .content {
-    padding: 16px;
+    padding: 16px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .content-inner {
+    gap: 18px;
   }
 
   .grid-4 {
@@ -1008,18 +1030,24 @@
 
   .step-footer {
     flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 18px;
   }
 }
 
 @media (max-width: 540px) {
   .mobile-menu-btn {
+    top: 11px;
     left: 12px;
+    width: 36px;
+    height: 36px;
   }
 
   .topbar {
-    padding-left: 58px;
+    height: 58px;
+    padding-left: 56px;
     padding-right: 12px;
-    gap: 10px;
+    gap: 8px;
   }
 
   .breadcrumb {
@@ -1027,6 +1055,59 @@
   }
 
   .topbar-title h1 {
-    font-size: 15px;
+    font-size: 14.5px;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .account {
+    padding: 2px;
+  }
+
+  .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .step-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .step-footer-spacer {
+    display: none;
+  }
+
+  .step-footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar {
+    padding-left: 52px;
+    padding-right: 8px;
+    gap: 6px;
+  }
+
+  .topbar-title h1 {
+    font-size: 13.5px;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .content {
+    padding: 14px 10px calc(24px + env(safe-area-inset-bottom, 0px));
   }
 }
