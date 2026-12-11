@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Maximize2, X } from "lucide-react";
 import bgImage from "../../assets/img3.jpg";
 import heroVisual from "../../assets/img2.jpg";
-import walkthroughVideo from "../../assets/my uni project.mp4";
+// import walkthroughVideo from "../../assets/my uni project.mp4";
 import "./WorkingHero.css";
 
 // Left Side Text Container — slow, unhurried staggered entrance
