@@ -7,10 +7,8 @@ import {
   Layers,
   LogOut,
   Mail,
-  Package,
   Plus,
   Shield,
-  Store,
   User,
   Users,
 } from "lucide-react";
@@ -28,6 +26,8 @@ import {
   disconnectAmazonStoreApi,
   getAmazonStatusApi,
 } from "../api/amazonService.js";
+import shopifyLogo from "../assets/shopify-logo.png";
+import amazonLogo from "../assets/amazon-logo.png";
 import "./SettingsPage.css";
 
 export default function SettingsPage() {
@@ -332,8 +332,12 @@ export default function SettingsPage() {
               {/* Shopify Card */}
               <div className="stg-store-box">
                 <div className="stg-store-top">
-                  <div className="stg-store-icon stg-store-icon--shopify">
-                    <Store size={20} />
+                  <div className="stg-store-icon">
+                    <img
+                      src={shopifyLogo}
+                      alt="Shopify"
+                      className="stg-brand-logo"
+                    />
                   </div>
                   <div className="stg-store-title">
                     <h4>Shopify Store</h4>
@@ -389,8 +393,12 @@ export default function SettingsPage() {
               {/* Amazon SP-API Card */}
               <div className="stg-store-box">
                 <div className="stg-store-top">
-                  <div className="stg-store-icon stg-store-icon--amazon">
-                    <Package size={20} />
+                  <div className="stg-store-icon">
+                    <img
+                      src={amazonLogo}
+                      alt="Amazon"
+                      className="stg-brand-logo"
+                    />
                   </div>
                   <div className="stg-store-title">
                     <h4>Amazon Seller Central</h4>
