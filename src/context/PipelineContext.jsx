@@ -37,13 +37,13 @@ export const STEPS = [
 
   // Phase 2: Data Ingestion & Normalization
   {
-    path: "/import",
+    path: "/dashboard/import",
     label: "Shopify Import",
     short: "Fetch raw catalog",
     icon: ShoppingBag,
   },
   {
-    path: "/clean",
+    path: "/dashboard/clean",
     label: "Data Cleaning & Audit",
     short: "HTML strip & normalize",
     icon: Wand2,
@@ -51,13 +51,13 @@ export const STEPS = [
 
   // Phase 3: Intelligence & Deterministic Transformation
   {
-    path: "/mapping",
+    path: "/dashboard/mapping",
     label: "AI-Based Mapping",
     short: "Qwen2.5 SP-API mapping",
     icon: Sparkles,
   },
   {
-    path: "/transform",
+    path: "/dashboard/transform",
     label: "Rule Transformation",
     short: "Ruleset & unit conversion",
     icon: SlidersHorizontal,
@@ -65,19 +65,19 @@ export const STEPS = [
 
   // Phase 4: Quality Gate, Human Approval & Publishing
   {
-    path: "/validation",
+    path: "/dashboard/validate",
     label: "Validation Gate",
     short: "Schema & compliance check",
     icon: ShieldAlert,
   },
   {
-    path: "/review",
+    path: "/dashboard/review",
     label: "Seller Review",
     short: "Human review & approval",
     icon: ClipboardCheck,
   },
   {
-    path: "/publish",
+    path: "/dashboard/publish",
     label: "Amazon Publishing",
     short: "SP-API submit & status",
     icon: Upload,

@@ -19,52 +19,6 @@ import "./DashboardLayout.css";
 
 const WORKSPACE_LIST_KEY = "amazonmap_workspaces_list";
 
-const ROUTE_BY_KEYWORD = [
-  { keys: ["command", "overview", "dashboard"], path: "/dashboard" },
-  { keys: ["import", "shopify", "fetch"], path: "/dashboard/import" },
-  { keys: ["clean", "audit", "html", "normalize"], path: "/dashboard/clean" },
-  { keys: ["map", "ai", "qwen", "sp-api"], path: "/dashboard/mapping" },
-  { keys: ["transform", "rule", "ruleset", "unit"], path: "/dashboard/transform" },
-  { keys: ["validat", "schema", "compliance"], path: "/dashboard/validate" },
-  { keys: ["review", "sign", "seller"], path: "/dashboard/review" },
-  { keys: ["publish", "amazon", "listing", "sync"], path: "/dashboard/publish" },
-];
-
-function resolveStepPath(step, index) {
-  if (step?.path && step.path.startsWith("/dashboard")) {
-    return step.path;
-  }
-  const combined = `${step?.label || ""} ${step?.short || ""}`.toLowerCase();
-  const matched = ROUTE_BY_KEYWORD.find((entry) =>
-    entry.keys.some((k) => combined.includes(k))
-  );
-  if (matched) return matched.path;
-
-  const orderedDashboardRoutes = [
-    "/dashboard",
-    "/dashboard/import",
-    "/dashboard/clean",
-    "/dashboard/mapping",
-    "/dashboard/transform",
-    "/dashboard/validate",
-    "/dashboard/review",
-    "/dashboard/publish",
-  ];
-  return orderedDashboardRoutes[index - 2] || "/dashboard";
-}
-
-function isCompletedSetupStep(step, index) {
-  const label = String(step?.label || "").toLowerCase();
-  const short = String(step?.short || "").toLowerCase();
-  return (
-    index < 2 ||
-    label.includes("auth") ||
-    label.includes("workspace") ||
-    short.includes("jwt") ||
-    short.includes("linked")
-  );
-}
-
 function Curtain() {
   const { pathname } = useLocation();
   const [playing, setPlaying] = useState(false);
@@ -76,11 +30,12 @@ function Curtain() {
     }
 
     setPlaying(true);
-    const t = setTimeout(() => setPlaying(false), 920);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setPlaying(false), 920);
+    return () => clearTimeout(timer);
   }, [pathname]);
 
   if (!playing) return null;
+
   return (
     <div key={pathname} className="curtain curtain--brand" aria-hidden="true">
       <div className="curtain-panel curtain-left" />
@@ -146,7 +101,6 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
 
   const currentTab = new URLSearchParams(search).get("tab") || "workspace";
   const isSettingsPath = pathname === "/dashboard/settings";
-
   const isWorkspaceActive = isSettingsPath && currentTab === "workspace";
   const isSecurityActive = isSettingsPath && currentTab === "security";
 
@@ -158,7 +112,7 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
       }`}
       aria-label="Pipeline navigation"
     >
-      {/* SaaS Workspace Switcher + Desktop > Expand Toggle + Mobile Close */}
+      {/* SaaS Workspace Switcher + Desktop Collapse Toggle + Mobile Close */}
       <div className="ws-switcher-wrap" ref={switcherRef}>
         <div className="sidebar-top-row">
           <button
@@ -184,7 +138,6 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
             <ChevronsUpDown size={15} className="ws-switcher-chevron" />
           </button>
 
-          {/* Desktop Expand/Collapse > Button */}
           <button
             type="button"
             className="sidebar-collapse-btn"
@@ -271,29 +224,28 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
         </div>
       </div>
 
-      {/* Pipeline Steps */}
+      {/* Pipeline Steps (Directly driven by STEPS from PipelineContext) */}
       <nav className="sidebar-nav">
         {STEPS.map((step, i) => {
-          const targetPath = resolveStepPath(step, i);
-          const isSetupDoneStep = isCompletedSetupStep(step, i);
-          const isLocked = isSetupDoneStep || i > unlocked;
-          const isClickable = !isLocked && Boolean(targetPath);
-          const isActive = isClickable && pathname === targetPath;
-          const isDone = isSetupDoneStep || completed.includes(i);
+          const isSetupStep = i < 2; // Index 0 (Auth) & Index 1 (Workspace & Stores)
+          const isLocked = isSetupStep || i > unlocked;
+          const isClickable = !isLocked && Boolean(step.path);
+          const isActive = isClickable && pathname === step.path;
+          const isDone = isSetupStep || completed.includes(i);
           const Icon = step.icon;
 
           return (
             <button
-              key={step.label || targetPath || i}
+              key={step.path}
               type="button"
               disabled={!isClickable}
               aria-disabled={!isClickable}
               title={step.label}
               onClick={() => {
-                if (isClickable) handleNavigate(targetPath);
+                if (isClickable) handleNavigate(step.path);
               }}
               className={`nav-item ${isActive ? "active" : ""} ${
-                isSetupDoneStep ? "completed-locked" : isLocked ? "locked" : ""
+                isSetupStep ? "completed-locked" : isLocked ? "locked" : ""
               }`}
             >
               <span
@@ -373,12 +325,10 @@ export function AppShell({ title, breadcrumb, children }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { pathname, search } = useLocation();
 
-  // Close mobile drawer automatically on route/query change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname, search]);
 
-  // Close drawer on Escape key or when expanding back to desktop
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") setMobileMenuOpen(false);
@@ -399,7 +349,6 @@ export function AppShell({ title, breadcrumb, children }) {
     <div className="shell">
       <Curtain />
 
-      {/* Mobile & Tablet Frosted Backdrop */}
       <div
         className={`sidebar-backdrop ${mobileMenuOpen ? "is-open" : ""}`}
         onClick={() => setMobileMenuOpen(false)}
@@ -414,7 +363,6 @@ export function AppShell({ title, breadcrumb, children }) {
       />
 
       <div className="shell-main">
-        {/* Mobile & Tablet Topbar Menu Trigger */}
         <button
           type="button"
           className="mobile-menu-btn"
@@ -443,6 +391,7 @@ export function AppShell({ title, breadcrumb, children }) {
 export function StepFooter({ to, label, stepIndex, back }) {
   const { unlock } = usePipeline();
   const navigate = useNavigate();
+
   return (
     <div className="step-footer">
       {back ? (
