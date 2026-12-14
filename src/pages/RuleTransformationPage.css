@@ -168,7 +168,7 @@
 }
 
 .rt-guide-spotlight.is-action-needed {
-  background: linear-gradient(90deg, #131921 0%, #232f3e 100%);
+  background: linear-gradient(90deg,  #96bf48 0%, #232f3e 100%);
   border: 1.5px solid #ff9900;
   color: #ffffff;
   animation: spotlightPulse 2.4s ease-in-out infinite;
@@ -347,7 +347,7 @@
   padding: 11px 20px;
   border-radius: 999px;
   border: 2px solid #ff9900;
-  background: #131921;
+  background:#71a410;
   color: #ffffff;
   box-shadow: 0 14px 34px rgba(19, 25, 33, 0.34),
     0 0 0 4px rgba(255, 153, 0, 0.18);
