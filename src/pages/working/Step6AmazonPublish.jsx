@@ -3,6 +3,7 @@ import StepCardAnimator from './StepCardAnimator';
 import step6Image from '../../assets/i6.png';
 import './Step6AmazonPublish.css';
 
+// Step6AmazonPublish component that describes the Amazon publish process and error repair loop
 export default function Step6AmazonPublish() {
   return (
     <section className="wk-section wk-step wk-step--amazon wk-step--reverse" id="step-6">

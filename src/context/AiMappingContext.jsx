@@ -31,6 +31,7 @@ const EMPTY_STATUS = {
   failed: 0,
 };
 
+// AiMappingProvider component that manages AI mapping state and provides context to child components
 export function AiMappingProvider({ children }) {
   const auth = useAuth();
   const token = auth?.accessToken || auth?.token || null;

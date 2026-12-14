@@ -18,6 +18,7 @@ import {
 
 const AmazonListingContext = createContext(null);
 
+// Constants for empty status counts and initial state
 export function AmazonListingProvider({ children }) {
   const auth = useAuth();
   const token = auth?.accessToken || auth?.token || null;

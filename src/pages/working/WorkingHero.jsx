@@ -45,6 +45,7 @@ const rightMediaVariants = {
   },
 };
 
+// WorkingHero component that displays the hero section with a video walkthrough and floating mini video on scroll
 function WorkingHero() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFloatingMini, setIsFloatingMini] = useState(false);

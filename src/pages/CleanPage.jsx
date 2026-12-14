@@ -20,6 +20,7 @@ import {
 import { useDataCleaning } from "../context/DataCleaningContext.jsx";
 import "./CleanPage.css";
 
+// CleanPage component that displays the data cleaning dashboard with metrics, product list, and comparison inspector
 const BADGE_FILTERS = [
   { id: "", label: "All Products" },
   { id: "Missing Value Detected", label: "Missing Value" },
@@ -213,6 +214,7 @@ export default function CleanPage() {
     },
   ];
 
+  // Render the data cleaning dashboard
   return (
     <AppShell
       title="Data Health & Cleaning"
@@ -636,6 +638,6 @@ export default function CleanPage() {
           back={{ to: "/dashboard/import", label: "Back to Shopify Import" }}
         />
       </div>
-    </AppShell>
+    </AppShell> 
   );
 }

@@ -3,6 +3,7 @@ import StepCardAnimator from './StepCardAnimator';
 import step5Image from '../../assets/i5.png';
 import './Step5Validation.css';
 
+// Step5Validation component that describes the validation and seller review process
 export default function Step5Validation() {
   return (
     <section className="wk-section wk-step wk-step--validation" id="step-5">

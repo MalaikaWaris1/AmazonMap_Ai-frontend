@@ -8,6 +8,7 @@ import {
 
 const WorkspaceContext = createContext(null);
 
+// WorkspaceProvider component that manages workspace state and provides context to child components
 export const WorkspaceProvider = ({ children }) => {
     const { accessToken } = useAuth();
 
@@ -60,6 +61,7 @@ export const WorkspaceProvider = ({ children }) => {
         }
     };
 
+    // Provide the workspace context to child components
     return (
         <WorkspaceContext.Provider
             value={{
@@ -76,7 +78,7 @@ export const WorkspaceProvider = ({ children }) => {
         </WorkspaceContext.Provider>
     );
 };
-
+// Custom hook to access the WorkspaceContext
 export const useWorkspace = () => {
     const context = useContext(WorkspaceContext);
     if (!context) {

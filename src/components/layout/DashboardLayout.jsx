@@ -17,6 +17,7 @@ import { STEPS, usePipeline } from "../../context/PipelineContext.jsx";
 import { useWorkspace } from "../../context/WorkspaceContext.jsx";
 import "./DashboardLayout.css";
 
+// Key for storing the list of workspaces in localStorage
 const WORKSPACE_LIST_KEY = "amazonmap_workspaces_list";
 
 function Curtain() {
@@ -320,6 +321,7 @@ function Sidebar({ mobileOpen, onClose, collapsed, onToggleCollapse }) {
   );
 }
 
+// Main AppShell Layout for the Dashboard
 export function AppShell({ title, breadcrumb, children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -345,6 +347,7 @@ export function AppShell({ title, breadcrumb, children }) {
     };
   }, []);
 
+  // Main AppShell Layout for the Dashboard
   return (
     <div className="shell">
       <Curtain />
@@ -388,6 +391,7 @@ export function AppShell({ title, breadcrumb, children }) {
   );
 }
 
+// Step Footer Component for Pipeline Steps
 export function StepFooter({ to, label, stepIndex, back }) {
   const { unlock } = usePipeline();
   const navigate = useNavigate();

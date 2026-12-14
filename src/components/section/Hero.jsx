@@ -4,13 +4,14 @@ import { motion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext.jsx";
 import "./Hero.css";
 
-// Apne assets folder mein ye 5 images rakh lijiye
+// assets for background images
 import bg1 from "../../assets/img6.jpg";
 import bg2 from "../../assets/img1.jpg";
 import bg3 from "../../assets/img3.jpg";
 import bg4 from "../../assets/img4.jpg";
 import bg5 from "../../assets/img5.jpg";
 
+// Custom easing function for smooth animations
 const SILKY_EASE = [0.22, 1, 0.36, 1];
 
 const gpuLayerStyle = {
@@ -26,7 +27,7 @@ const Hero = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
-  // 4 seconds ke baad smoothly image change karne ka logic
+  // Automatically cycle through slides every 4 seconds
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev === slides.length - 1 ? 0 : prev + 1));
@@ -50,6 +51,8 @@ const Hero = () => {
       navigate("/auth", { state: { from: "/dashboard" } });
     }
   };
+
+  // Render the Hero section with background slider, overlay, content, and wave divider
 
   return (
     <section className="hero-section">
@@ -85,7 +88,6 @@ const Hero = () => {
               ease: "easeInOut",
             }}
           >
-            ✦
           </motion.span>{" "}
           AI-powered catalog operations
         </motion.div>

@@ -21,6 +21,7 @@ const BOTTOM_ROW_ITEMS = [
   { name: "Explainable AI Catalog Engine", icon: shopifyIcon, brand: "shopify" },
 ];
 
+// TrustedLogos Component
 const TrustedLogos = () => {
   return (
     <section

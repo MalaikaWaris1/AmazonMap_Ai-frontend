@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../../context/AuthContext.jsx';
 import './Services.css';
 
+// List of services with their details
 const SERVICES_LIST = [
   {
     step: '01',
@@ -130,7 +131,7 @@ const cardItemVariants = {
     },
   },
 };
-
+// Services Component
 const Services = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -143,6 +144,7 @@ const Services = () => {
     }
   };
 
+  // Render the Services section with header, 6-card grid, and interactive navigation
   return (
     <section id="services" className="services-section">
       <div className="services-glow services-glow--green" aria-hidden="true"></div>

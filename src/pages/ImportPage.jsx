@@ -30,6 +30,7 @@ const SCOPES = [
   { id: "changed", label: "Changed products only", hint: "Edited since the last import" },
 ];
 
+// ImportPage component that handles the Shopify product import process, including selection, filtering, and progress tracking
 export default function ImportPage() {
   const { activeWorkspace } = useWorkspace();
   const {
@@ -148,6 +149,7 @@ export default function ImportPage() {
     warnings: 0,
   };
 
+  // Render the ImportPage component with connection info, import scope selection, product table, and progress tracking
   return (
     <AppShell
       title="Shopify Product Import"

@@ -30,6 +30,7 @@ import { useValidation } from "../context/ValidationContext.jsx";
 import { VALIDATION_SCHEMA_VERSION } from "../api/validationService.js";
 import "./ValidationPage.css";
 
+// ValidationPage component that manages the validation gate workflow, including listing queue, inspector panel, and action controls
 const STATUS_TABS = [
   { id: "", label: "All" },
   { id: "VALIDATION_FAILED", label: "Failed" },
@@ -37,6 +38,7 @@ const STATUS_TABS = [
   { id: "TRANSFORMED", label: "Pending" },
 ];
 
+// Utility function to format attribute values for display in the inspector panel, handling undefined, null, empty strings, booleans, arrays, and objects
 function formatAttributeValue(val) {
   if (val === undefined || val === null || val === "") return "— (Not provided)";
   if (typeof val === "boolean") return val ? "Yes (true)" : "No (false)";
@@ -47,6 +49,7 @@ function formatAttributeValue(val) {
   return String(val);
 }
 
+// ValidationPage component that manages the validation gate workflow, including listing queue, inspector panel, and action controls
 export default function ValidationPage() {
   const navigate = useNavigate();
   const location = useLocation();

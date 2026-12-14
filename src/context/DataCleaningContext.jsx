@@ -15,6 +15,7 @@ import {
   saveSingleCleanedProductApi,
 } from "../api/dataCleaningService.js";
 
+
 const DataCleaningContext = createContext(null);
 
 const EMPTY_METRICS = {
@@ -27,6 +28,7 @@ const EMPTY_METRICS = {
   skusReconciledPercent: 0,
 };
 
+// DataCleaningProvider component that manages data cleaning state and provides context to child components
 export function DataCleaningProvider({ children }) {
   const auth = useAuth();
   const token = auth?.accessToken || auth?.token || null;
@@ -107,7 +109,8 @@ export function DataCleaningProvider({ children }) {
     },
     [workspaceId, token]
   );
-
+ 
+  // Load products list with optional filters and pagination
   const loadProducts = useCallback(
     async ({ status = statusFilter, search = searchQuery, page = 1 } = {}) => {
       if (!workspaceId)
@@ -261,7 +264,8 @@ export function DataCleaningProvider({ children }) {
     },
     [workspaceId, token, loadMetrics]
   );
-
+  
+// Load comparison data for a specific product
   return (
     <DataCleaningContext.Provider
       value={{

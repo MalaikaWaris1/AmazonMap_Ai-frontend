@@ -27,6 +27,7 @@ import { useAiMapping } from "../context/AiMappingContext.jsx";
 import { MARKETPLACE_ID } from "../api/aiMappingService.js";
 import "./MappingPage.css";
 
+// MappingPage component that displays the AI-based mapping dashboard with queue, inspector, and controls
 const STATUS_FILTERS = [
   { id: "", label: "All" },
   { id: "mapped", label: "Mapped" },
@@ -36,6 +37,7 @@ const STATUS_FILTERS = [
   { id: "failed", label: "Failed" },
 ];
 
+// Metadata for mapping statuses, including labels and CSS classes for styling
 const STATUS_META = {
   mapped: { label: "Mapped", cls: "map-pill--success" },
   approved: { label: "Approved", cls: "map-pill--approved" },
@@ -46,6 +48,7 @@ const STATUS_META = {
   failed: { label: "Failed", cls: "map-pill--danger" },
 };
 
+// MappingPage component that displays the AI-based mapping dashboard with queue, inspector, and controls
 const ISSUE_LABELS = {
   unparseable_json: "Model returned invalid JSON — queued for retry",
   listing_not_object: "Invalid SP-API listing payload",
@@ -68,6 +71,7 @@ const ISSUE_LABELS = {
   limited_source_data: "Mapped from limited Shopify attributes",
 };
 
+// MappingPage component that displays the AI-based mapping dashboard with queue, inspector, and controls
 export default function MappingPage() {
   const navigate = useNavigate();
   const inspectorRef = useRef(null);

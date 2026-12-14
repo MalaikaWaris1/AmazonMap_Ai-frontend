@@ -226,6 +226,7 @@ const AuthPage = () => {
         return false;
     };
 
+    // Render the authentication page with left panel for forms and right panel for hero content
     return (
         <div className="auth-layout">
             {/* LEFT PANEL */}

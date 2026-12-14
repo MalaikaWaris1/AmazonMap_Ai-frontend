@@ -14,6 +14,7 @@ import img4 from "../../assets/img4.jpg";
 import shopifyLogo from "../../assets/shopify-logo.png";
 import amazonLogo from "../../assets/amazon-logo.png";
 
+// Validation checks for the Amazon Schema Validation card
 const VALIDATION_CHECKS = [
   "SKU Format Validated",
   "Title Length Optimized",
@@ -66,6 +67,7 @@ function BentoSpotlightCard({
 
   const spotlightBg = useMotionTemplate`radial-gradient(320px circle at ${mouseX}px ${mouseY}px, ${glowColor}, transparent 75%)`;
 
+// Render the card with a spotlight effect that follows the cursor
   return (
     <motion.div
       variants={cardVariants}
@@ -95,7 +97,8 @@ const FeaturesBento = () => {
     }, 3000);
     return () => clearInterval(interval);
   }, [validationImages.length]);
-
+  
+// Render the FeaturesBento section with animated cards and spotlight effects
   return (
     <section className="bento-section">
       <div className="bento-bg-glow shopify-glow" aria-hidden="true" />

@@ -18,6 +18,7 @@ import {
 
 const SellerReviewContext = createContext(null);
 
+// SellerReviewProvider component that manages seller review state and provides context to child components
 export function SellerReviewProvider({ children }) {
   const auth = useAuth();
   const token = auth?.accessToken || auth?.token || null;

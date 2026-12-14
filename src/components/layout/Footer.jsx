@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { X, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import './Footer.css';
-// Yahan apne assets folder se image ka sahi path dijiye
 import myGraphic from '../../assets/img6.jpg'; 
 
+// Popup content for About, Privacy, Terms, Confidentiality, and Security sections
 const POPUP_CONTENT = {
   about: {
     eyebrow: 'OUR MISSION & STORY',

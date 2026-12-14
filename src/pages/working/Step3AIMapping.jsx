@@ -3,6 +3,7 @@ import StepCardAnimator from './StepCardAnimator';
 import step3Image from '../../assets/i3.png';
 import './Step3AIMapping.css';
 
+// Step3AIMapping component that describes the AI mapping process using Qwen and QLoRA
 export default function Step3AIMapping() {
   return (
     <section className="wk-section wk-step wk-step--ai" id="step-3">

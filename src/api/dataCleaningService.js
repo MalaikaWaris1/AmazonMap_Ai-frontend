@@ -3,12 +3,14 @@ import {
   USE_MOCK_BACKEND,
 } from "./shopifyImportService.js";
 
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
 const CLEANED_CATALOG_KEY = "amazonmap_cleaned_products";
 const CLEANING_AUDIT_KEY = "amazonmap_cleaning_audit";
 
+// Helper function to build headers for API requests, including optional JSON content type and authorization token
 function buildHeaders(token, includeJson = false) {
   const headers = {};
   if (includeJson) headers["Content-Type"] = "application/json";
@@ -20,6 +22,7 @@ function buildHeaders(token, includeJson = false) {
   return headers;
 }
 
+// Helper function to handle API responses, throwing an error for non-OK responses and returning parsed JSON data for OK responses
 async function handleApiResponse(response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

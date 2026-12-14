@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import brandLogo from '../../assets/logo.png';
 import './Header.css';
 
+// List of dashboard features with their paths
 const DASHBOARD_FEATURES = [
   { label: 'Shopify Catalog Import', path: '/dashboard/import' },
   { label: 'Data Cleaning & Audit', path: '/dashboard/clean' },
@@ -21,7 +22,7 @@ const DASHBOARD_FEATURES = [
   { label: 'Seller Review & Sign-Off', path: '/dashboard/review' },
   { label: 'Amazon Direct Publishing', path: '/dashboard/publish' },
 ];
-
+// Utility function to derive user initials from available user data
 function getUserInitials(user) {
   const raw =
     user?.fullName ||
@@ -121,6 +122,7 @@ function createTransparentLogo(src, callback) {
   img.src = src;
 }
 
+// Header Component
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);

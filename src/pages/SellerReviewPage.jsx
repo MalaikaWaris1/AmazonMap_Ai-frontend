@@ -29,6 +29,7 @@ import {
 import { useSellerReview } from "../context/SellerReviewContext.jsx";
 import "./SellerReviewPage.css";
 
+// Constants for status tabs in the seller review queue
 const QUEUE_TABS = [
   { id: "", label: "Pending Review" },
   { id: "READY_FOR_REVIEW", label: "Ready" },
@@ -37,6 +38,7 @@ const QUEUE_TABS = [
   { id: "REJECTED", label: "Rejected" },
 ];
 
+// Utility function to format display values for missing fields, handling undefined, null, empty strings, and objects
 function formatDisplayValue(val) {
   if (val === null || val === undefined || val === "") return "—";
   if (typeof val === "boolean") return val ? "Yes" : "No";
@@ -73,7 +75,7 @@ function StatusBadge({ badge }) {
     </span>
   );
 }
-
+// SellerReviewPage component that displays the seller review dashboard with queue, inspector, and action controls
 export default function SellerReviewPage() {
   const {
     queue,
@@ -105,6 +107,7 @@ export default function SellerReviewPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [unsavedNotice, setUnsavedNotice] = useState(null);
 
+  // Load the initial queue when the component mounts
   useEffect(() => {
     loadQueue({ status: "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps

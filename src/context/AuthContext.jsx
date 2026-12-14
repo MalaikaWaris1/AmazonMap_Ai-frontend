@@ -10,6 +10,7 @@ import {
 
 const AuthContext = createContext(null);
 
+// AuthProvider component that manages authentication state and provides context to child components
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(() => {
         const savedUser = localStorage.getItem("amazonmap_user");

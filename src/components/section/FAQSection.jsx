@@ -55,7 +55,7 @@ const FAQSection = () => {
   return (
     <section className="faq-section">
       <div className="faq-container">
-        
+
         {/* Left Column: Alag Background Color wala box */}
         <div className="faq-left-card">
           <div className="faq-tag">SUPPORT & HELP</div>
@@ -71,8 +71,8 @@ const FAQSection = () => {
         <div className="faq-right">
           <div className="faq-list">
             {displayedFaqs.map((faq, index) => (
-              <div 
-                key={index} 
+              <div
+                key={index}
                 className={`faq-item ${activeIndex === index ? 'active' : ''}`}
                 onClick={() => toggleAccordion(index)}
               >
@@ -88,7 +88,7 @@ const FAQSection = () => {
           </div>
 
           {/* Functional View More / View Less Button */}
-          <button 
+          <button
             type="button"
             className="faq-view-more-btn"
             onClick={() => setShowAll(!showAll)}

@@ -24,12 +24,13 @@ import { getReviewQueueApi } from "../../api/sellerReviewService.js";
 import { getAmazonStatusApi } from "../../api/amazonService.js";
 import "./DashboardHeader.css";
 
+// Notification keys for managing user preferences and notification state
 const READ_NOTIFS_KEY = "amazonmap_read_notifications";
 const CHIMED_NOTIFS_KEY = "amazonmap_chimed_notifications";
 const SOUND_PREF_KEY = "amazonmap_notif_sound_enabled";
 
 let sharedAudioCtx = null;
-
+// Utility function to get or create a shared AudioContext for playing notification sounds
 function getAudioContext() {
   if (typeof window === "undefined") return null;
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -40,6 +41,7 @@ function getAudioContext() {
   return sharedAudioCtx;
 }
 
+// Utility functions to manage session-based notification chime state
 function getSessionChimedSet() {
   try {
     const raw = JSON.parse(sessionStorage.getItem(CHIMED_NOTIFS_KEY) || "[]");

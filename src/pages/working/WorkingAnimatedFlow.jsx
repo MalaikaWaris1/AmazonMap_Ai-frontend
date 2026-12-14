@@ -1,6 +1,7 @@
 import React from 'react';
 import './WorkingAnimatedFlow.css';
 
+// WorkingAnimatedFlow component that visually represents the flow of data from Shopify to Amazon through the Qwen AI and Rule Engine core, including validation and error fixing
 export default function WorkingAnimatedFlow() {
   return (
     <section className="wk-section wk-flow">

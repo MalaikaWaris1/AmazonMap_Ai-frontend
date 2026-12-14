@@ -51,7 +51,7 @@ export function ValidationProvider({ children }) {
   const [errorType, setErrorType] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [feedback, setFeedback] = useState(null);
-
+// Sync selected listing ID with ref for consistent access in callbacks
   useEffect(() => {
     selectedIdRef.current = selectedListingId;
   }, [selectedListingId]);
@@ -298,6 +298,7 @@ export function ValidationProvider({ children }) {
   );
 }
 
+// Custom hook to access the ValidationContext
 export function useValidation() {
   const ctx = useContext(ValidationContext);
   if (!ctx) {

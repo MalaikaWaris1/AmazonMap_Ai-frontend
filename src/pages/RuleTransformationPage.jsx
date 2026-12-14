@@ -32,6 +32,8 @@ import { detectMissingFields } from "../api/ruleTransformService.js";
 import { useRuleTransform } from "../context/RuleTransformContext.jsx";
 import "./RuleTransformationPage.css";
 
+
+// RuleTransformationPage component that manages the rule-based transformation workflow, including product selection, Q&A wizard, and completion tracking
 const FILTER_TABS = [
   { id: "all", label: "All Products" },
   { id: "needs_input", label: "Needs Answers" },
@@ -55,6 +57,7 @@ const SAMPLE_TEST_PAYLOAD = JSON.stringify(
   2
 );
 
+// Utility function to format display values for missing fields, handling undefined, null, empty strings, and objects
 function formatDisplayValue(val) {
   if (val === undefined) return "undefined";
   if (val === null) return "null";

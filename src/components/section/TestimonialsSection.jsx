@@ -8,6 +8,7 @@ import g2Logo from '../../assets/g2-logo.png';
 import capterraLogo from '../../assets/capterra-logo.png';
 import getappLogo from '../../assets/getapp-logo.png';
 
+// TestimonialsSection Component
 const TestimonialsSection = () => {
   return (
     <section className="testimonials-section">

@@ -38,6 +38,7 @@ const contentItemVariants = {
   },
 };
 
+// MultiChannelSection Component
 const MultiChannelSection = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -51,6 +52,7 @@ const MultiChannelSection = () => {
     }
   };
 
+// Render the MultiChannelSection with floating cards and staggered text animation
   return (
     <section className="multichannel-section">
       <div className="multichannel-container">

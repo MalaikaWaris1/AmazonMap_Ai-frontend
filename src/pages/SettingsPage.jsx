@@ -30,6 +30,7 @@ import shopifyLogo from "../assets/shopify-logo.png";
 import amazonLogo from "../assets/amazon-logo.png";
 import "./SettingsPage.css";
 
+// SettingsPage component that manages workspace connections, team invites, and account security settings
 export default function SettingsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -65,7 +66,7 @@ export default function SettingsPage() {
     setNotice({ type, text });
     setTimeout(() => setNotice(null), 4000);
   };
-
+// Load the user's full name when the component mounts or when the user object changes
   useEffect(() => {
     setFullName(user?.fullName || "Malaika Waris");
   }, [user]);

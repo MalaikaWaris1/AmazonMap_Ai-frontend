@@ -20,6 +20,7 @@ import {
 
 const RuleTransformContext = createContext(null);
 
+// RuleTransformProvider component that manages rule transformation state and provides context to child components
 export function RuleTransformProvider({ children }) {
   const auth = useAuth();
   const token = auth?.accessToken || auth?.token || null;

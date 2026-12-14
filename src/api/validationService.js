@@ -18,6 +18,7 @@ function buildHeaders(token, includeJson = false) {
   return headers;
 }
 
+// Helper function to classify API error types based on HTTP status codes and message content
 export function classifyValidationApiError(status, message = "") {
   const lower = String(message).toLowerCase();
   if (
@@ -37,7 +38,7 @@ export function classifyValidationApiError(status, message = "") {
   }
   return "server_error";
 }
-
+// Helper function to handle API responses, throwing an error for non-OK responses and returning parsed JSON data for OK responses
 async function handleApiResponse(response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -201,6 +202,7 @@ const PRODUCT_TYPE_SCHEMAS = {
   },
 };
 
+// Resolves the schema for a given product type by merging base and specific rules
 function getResolvedSchema(productType) {
   const base = PRODUCT_TYPE_SCHEMAS.DEFAULT;
   const specific = PRODUCT_TYPE_SCHEMAS[productType?.toUpperCase()] || {};
@@ -216,6 +218,7 @@ function getResolvedSchema(productType) {
   };
 }
 
+// Utility function to check if a value is considered empty (undefined, null, empty string, or empty array)
 function isEmptyValue(val) {
   if (val === undefined || val === null) return true;
   if (typeof val === "string" && val.trim() === "") return true;

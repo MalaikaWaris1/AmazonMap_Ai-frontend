@@ -237,6 +237,7 @@ function formatRelativeTime(isoString) {
   return `${days}d ago`;
 }
 
+// Fetch workspace products from the backend or local storage, with fallback to cached data if necessary
 async function fetchWorkspaceProducts(workspaceId, token) {
   if (!USE_MOCK_BACKEND) {
     try {
@@ -288,7 +289,7 @@ function readLocalListings(workspaceId) {
     return [];
   }
 }
-
+// DashboardPage component that displays the main dashboard with insights, activity, and connected accounts
 export default function DashboardPage() {
   const [range, setRange] = useState("weekly");
   const [insights, setInsights] = useState(null);
@@ -321,6 +322,7 @@ export default function DashboardPage() {
   const { activeWorkspace } = useWorkspace();
   const { unlocked, unlock } = usePipeline();
 
+  // Reset dashboard state whenever the active workspace changes
   useEffect(() => {
     let active = true;
 
@@ -747,6 +749,7 @@ export default function DashboardPage() {
     navigate(path);
   };
 
+  // Render the main dashboard page with header, metrics, charts, activity feed, and connected accounts
   return (
     <AppShell
       title="Command Center"

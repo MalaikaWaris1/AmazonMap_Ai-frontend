@@ -4,6 +4,7 @@ import step2Image from '../../assets/i1.png';
 // import blobTexture from '../../assets/blob-texture.png';
 import './Step2Shopify.css';
 
+// Step2Shopify component that describes the Shopify connection and data cleaning process
 export default function Step2Shopify() {
   return (
     <section className="wk-section wk-step wk-step--shopify wk-step--reverse" id="step-2">

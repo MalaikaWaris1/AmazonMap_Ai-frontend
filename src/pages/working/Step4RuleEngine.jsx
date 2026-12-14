@@ -3,6 +3,7 @@ import StepCardAnimator from './StepCardAnimator';
 import step4Image from '../../assets/i3.png';
 import './Step4RuleEngine.css';
 
+// Step4RuleEngine component that describes the Rule Engine's deterministic transformation and JSON construction process
 export default function Step4RuleEngine() {
   return (
     <section className="wk-section wk-step wk-step--rules wk-step--reverse" id="step-4">

@@ -28,6 +28,7 @@ import {
 import { useAmazonListing } from "../context/AmazonListingContext.jsx";
 import "./PublishPage.css";
 
+// Constants for status tabs and lifecycle steps in the Amazon listing submission process
 const STATUS_TABS = [
   { id: "", label: "All Tracked" },
   { id: "APPROVED", label: "Ready to Submit" },
@@ -186,6 +187,7 @@ export default function PublishPage() {
 
   const stageIndex = getLifecycleStageIndex(activeListing?.status);
 
+  // Render the PublishPage component with submission queue, inspector, and action controls
   return (
     <AppShell
       title="Amazon Listing Submission"

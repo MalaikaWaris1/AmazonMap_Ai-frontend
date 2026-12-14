@@ -3,7 +3,7 @@ import { Clock, ShieldCheck, CheckCircle2, RefreshCw } from 'lucide-react';
 import './Benefits.css';
 
 // Yahan apni background image import karein
-import bgImage from '../../assets/benefits-bg.jpg'; 
+import bgImage from '../../assets/benefits-bg.jpg';
 
 // Animated Number Component
 const AnimatedNumber = ({ target, isVisible }) => {
@@ -14,8 +14,8 @@ const AnimatedNumber = ({ target, isVisible }) => {
     if (isVisible) {
       let start = 0;
       const duration = 2000; // 2 seconds animation
-      const stepTime = Math.abs(Math.floor(duration / target)); 
-      
+      const stepTime = Math.abs(Math.floor(duration / target));
+
       const timer = setInterval(() => {
         start += 1;
         setCount(start);
@@ -24,7 +24,7 @@ const AnimatedNumber = ({ target, isVisible }) => {
           setCount(target);
         }
       }, stepTime);
-      
+
       return () => clearInterval(timer);
     }
   }, [isVisible, target]);
@@ -34,7 +34,7 @@ const AnimatedNumber = ({ target, isVisible }) => {
 
 const Benefits = () => {
   const [isVisible, setIsVisible] = useState(false);
-  
+
   // Ref ko ab section ke bajaye directly cards walay grid par lagayenge
   const gridRef = useRef(null);
 
@@ -48,7 +48,7 @@ const Benefits = () => {
         }
       },
       // Threshold 0.5 ka matlab hai jab cards 50% screen par aa jayenge TAB animation start hogi, us se pehle nahi.
-      { threshold: 0.5 } 
+      { threshold: 0.5 }
     );
 
     if (gridRef.current) {
@@ -61,14 +61,14 @@ const Benefits = () => {
   }, []);
 
   return (
-    <section 
-      className="benefits-section" 
-      style={{ backgroundImage: `url(${bgImage})` }} 
+    <section
+      className="benefits-section"
+      style={{ backgroundImage: `url(${bgImage})` }}
     >
       <div className="benefits-overlay"></div>
 
       <div className="benefits-container">
-        
+
         {/* Top Header Section */}
         <div className="benefits-header">
           <div className="expertise-badge">TRANSFORM YOUR AMAZON BUSINESS</div>
@@ -78,7 +78,7 @@ const Benefits = () => {
 
         {/* Yahan 'ref={gridRef}' lagaya hai, taake sirf cards dekhne par animation chale */}
         <div className="benefits-grid" ref={gridRef}>
-          
+
           {/* Card 1: Time Saved */}
           <div className="benefit-card light-glass-card">
             <div className="card-top">
@@ -108,7 +108,7 @@ const Benefits = () => {
               <h3>Zero Schema Errors</h3>
               <p>Perfect structured data results in increased listing visibility and successful uploads.</p>
             </div>
-            
+
             <ul className="benefit-list">
               <li><CheckCircle2 size={15} className="check" strokeWidth={2.3} /> Prevent rejected listings</li>
               <li><CheckCircle2 size={15} className="check" strokeWidth={2.3} /> Strict Amazon compliance</li>

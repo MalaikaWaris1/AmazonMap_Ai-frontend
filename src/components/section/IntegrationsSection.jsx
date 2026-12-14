@@ -105,7 +105,7 @@ const visualVariants = {
     },
   }),
 };
-
+// Main IntegrationsSection Component
 const IntegrationsSection = () => {
   const [[activeTab, direction], setTabState] = useState([0, 0]);
 
@@ -161,7 +161,8 @@ const IntegrationsSection = () => {
   ];
 
   const currentItem = integrationData[activeTab];
-
+  
+// Render the IntegrationsSection with header, pill navigation, and dynamic content card
   return (
     <section className="integrations-section">
       <div className="integrations-container">

@@ -17,6 +17,8 @@ import {
 import brandLogo from "../assets/logo.jpeg";
 import "./OnboardingWizard.css";
 
+
+// OnboardingWizard component that guides users through workspace creation, Shopify connection, and Amazon SP-API setup
 const EXAMPLE_WORKSPACE_NAMES = [
     "My Shopify Store",
     "Main Brand Catalog",
