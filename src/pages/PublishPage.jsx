@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -25,6 +25,7 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { useAmazonListing } from "../context/AmazonListingContext.jsx";
 import "./PublishPage.css";
 
@@ -50,6 +51,24 @@ function getLifecycleStageIndex(status) {
   if (status === "PROCESSING") return 2;
   if (status === "LISTED" || status === "ACTION_REQUIRED") return 3;
   return 0;
+}
+
+function readStoredBatchIds(storageKey) {
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredBatchIds(storageKey, ids) {
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(Array.from(ids)));
+  } catch {
+    // Ignore sessionStorage errors
+  }
 }
 
 function StatusBadge({ status }) {
@@ -90,8 +109,8 @@ function StatusBadge({ status }) {
 
 export default function PublishPage() {
   const navigate = useNavigate();
+  const { activeWorkspace } = useWorkspace();
   const {
-    metrics,
     listings,
     statusFilter,
     setStatusFilter,
@@ -113,33 +132,159 @@ export default function PublishPage() {
     reopenForCorrection,
   } = useAmazonListing();
 
+  const workspaceId = activeWorkspace?._id || "ws_demo_active";
+  const batchStorageKey = `amazonmap_publish_batch_${workspaceId}`;
+
   const [searchQuery, setSearchQuery] = useState("");
   const [showPayloadJson, setShowPayloadJson] = useState(false);
+  const [trackedBatchIds, setTrackedBatchIds] = useState(() =>
+    readStoredBatchIds(batchStorageKey)
+  );
+  const [cachedBatchMetrics, setCachedBatchMetrics] = useState(null);
+  const initializedSelectionRef = useRef(false);
+
+  // Sync tracked batch IDs when workspace changes
+  useEffect(() => {
+    setTrackedBatchIds(readStoredBatchIds(batchStorageKey));
+    setCachedBatchMetrics(null);
+    initializedSelectionRef.current = false;
+  }, [batchStorageKey]);
 
   useEffect(() => {
     loadOverview({ status: "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Track current pipeline batch items so old previously-listed items don't pollute Step 10
+  useEffect(() => {
+    if (!Array.isArray(listings) || listings.length === 0) return;
+
+    const currentIds = new Set(trackedBatchIds.map(String));
+    const nonListedItems = listings.filter((item) => item.status !== "LISTED");
+    const newApprovedItems = listings.filter(
+      (item) =>
+        item.status === "APPROVED" && !currentIds.has(String(item._id))
+    );
+
+    // If a brand-new APPROVED batch arrived after an earlier batch finished, scope to the new batch
+    const hasOnlyOldListedInTracked =
+      currentIds.size > 0 &&
+      listings.every(
+        (item) =>
+          !currentIds.has(String(item._id)) || item.status === "LISTED"
+      );
+
+    if (newApprovedItems.length > 0 && hasOnlyOldListedInTracked) {
+      const freshBatch = new Set(
+        nonListedItems.map((item) => String(item._id))
+      );
+      setTrackedBatchIds(Array.from(freshBatch));
+      writeStoredBatchIds(batchStorageKey, freshBatch);
+      return;
+    }
+
+    let changed = false;
+    for (const item of nonListedItems) {
+      const id = String(item._id);
+      if (!currentIds.has(id)) {
+        currentIds.add(id);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      setTrackedBatchIds(Array.from(currentIds));
+      writeStoredBatchIds(batchStorageKey, currentIds);
+    }
+  }, [listings, trackedBatchIds, batchStorageKey]);
+
+  // Scope listings to current pipeline batch (falls back to all listings only if no active batch exists)
+  const activeBatchListings = useMemo(() => {
+    if (trackedBatchIds.length === 0) return listings;
+    const idSet = new Set(trackedBatchIds.map(String));
+    const matched = listings.filter((item) => idSet.has(String(item._id)));
+    return matched.length > 0 ? matched : listings;
+  }, [listings, trackedBatchIds]);
+
+  // Compute KPI metrics scoped strictly to the current pipeline batch
+  useEffect(() => {
+    if (statusFilter === "") {
+      setCachedBatchMetrics({
+        readyToSubmit: activeBatchListings.filter(
+          (l) => l.status === "APPROVED"
+        ).length,
+        inProgress: activeBatchListings.filter((l) =>
+          ["SUBMITTED", "PROCESSING"].includes(l.status)
+        ).length,
+        listed: activeBatchListings.filter((l) => l.status === "LISTED").length,
+        actionRequired: activeBatchListings.filter(
+          (l) => l.status === "ACTION_REQUIRED"
+        ).length,
+      });
+    }
+  }, [activeBatchListings, statusFilter]);
+
+  const batchMetrics = cachedBatchMetrics || {
+    readyToSubmit: activeBatchListings.filter((l) => l.status === "APPROVED")
+      .length,
+    inProgress: activeBatchListings.filter((l) =>
+      ["SUBMITTED", "PROCESSING"].includes(l.status)
+    ).length,
+    listed: activeBatchListings.filter((l) => l.status === "LISTED").length,
+    actionRequired: activeBatchListings.filter(
+      (l) => l.status === "ACTION_REQUIRED"
+    ).length,
+  };
+
+  // Auto-select an active batch listing (prioritizing APPROVED / ACTION_REQUIRED / PROCESSING)
+  useEffect(() => {
+    if (activeBatchListings.length === 0) return;
+
+    const isCurrentInBatch = activeBatchListings.some(
+      (l) => String(l._id) === String(selectedListingId)
+    );
+
+    if (!isCurrentInBatch || !initializedSelectionRef.current) {
+      const preferred =
+        activeBatchListings.find((l) => l.status === "APPROVED") ||
+        activeBatchListings.find((l) => l.status === "ACTION_REQUIRED") ||
+        activeBatchListings.find((l) =>
+          ["SUBMITTED", "PROCESSING"].includes(l.status)
+        ) ||
+        activeBatchListings[0];
+
+      if (preferred && String(preferred._id) !== String(selectedListingId)) {
+        setSelectedListingId(preferred._id);
+      }
+      initializedSelectionRef.current = true;
+    }
+  }, [activeBatchListings, selectedListingId, setSelectedListingId]);
+
   const filteredListings = useMemo(() => {
-    if (!searchQuery.trim()) return listings;
+    if (!searchQuery.trim()) return activeBatchListings;
     const q = searchQuery.trim().toLowerCase();
-    return listings.filter((item) => {
-      const title = (item.candidatePayload?.item_name || "").toLowerCase();
+    return activeBatchListings.filter((item) => {
+      const title = (
+        item.candidatePayload?.item_name ||
+        item.productId?.title ||
+        item.title ||
+        ""
+      ).toLowerCase();
       const sku = (item.sku || "").toLowerCase();
       const pt = (item.productType || "").toLowerCase();
       return title.includes(q) || sku.includes(q) || pt.includes(q);
     });
-  }, [listings, searchQuery]);
+  }, [activeBatchListings, searchQuery]);
 
   const activeListing = useMemo(
     () =>
-      listings.find((l) => String(l._id) === String(selectedListingId)) ||
-      null,
-    [listings, selectedListingId]
+      activeBatchListings.find(
+        (l) => String(l._id) === String(selectedListingId)
+      ) || null,
+    [activeBatchListings, selectedListingId]
   );
 
-  // Poll active listing first, or any other SUBMITTED/PROCESSING listing from batch submit
+  // Poll active listing first, or any other SUBMITTED/PROCESSING listing in the current batch
   useEffect(() => {
     if (pollingId) return undefined;
 
@@ -147,7 +292,7 @@ export default function PublishPage() {
       activeListing &&
       ["SUBMITTED", "PROCESSING"].includes(activeListing.status)
         ? activeListing
-        : listings.find((item) =>
+        : activeBatchListings.find((item) =>
             ["SUBMITTED", "PROCESSING"].includes(item.status)
           );
 
@@ -157,11 +302,14 @@ export default function PublishPage() {
       pollStatus(targetToPoll._id);
     }, 3500);
     return () => clearTimeout(timer);
-  }, [activeListing, listings, pollingId, pollStatus]);
+  }, [activeListing, activeBatchListings, pollingId, pollStatus]);
 
   const handleTabChange = (nextStatus) => {
     setStatusFilter(nextStatus);
-    loadOverview({ status: nextStatus, silent: listings.length > 0 });
+    loadOverview({
+      status: nextStatus,
+      silent: activeBatchListings.length > 0,
+    });
   };
 
   const handleReopenAndRedirect = async (listingId) => {
@@ -277,7 +425,7 @@ export default function PublishPage() {
             <button
               type="button"
               className="pub-btn-primary"
-              disabled={batchSubmitting || metrics.readyToSubmit === 0}
+              disabled={batchSubmitting || batchMetrics.readyToSubmit === 0}
               onClick={submitAllApproved}
             >
               {batchSubmitting ? (
@@ -288,7 +436,7 @@ export default function PublishPage() {
               <span>
                 {batchSubmitting
                   ? "Submitting..."
-                  : `Submit All Approved (${metrics.readyToSubmit})`}
+                  : `Submit All Approved (${batchMetrics.readyToSubmit})`}
               </span>
             </button>
           </div>
@@ -298,22 +446,22 @@ export default function PublishPage() {
         <section className="pub-kpi-grid">
           <div className="pub-card pub-kpi-card">
             <span className="pub-caps">READY TO SUBMIT</span>
-            <strong>{metrics.readyToSubmit}</strong>
+            <strong>{batchMetrics.readyToSubmit}</strong>
             <small>Explicitly approved in Step 9</small>
           </div>
           <div className="pub-card pub-kpi-card">
             <span className="pub-caps">IN PROGRESS</span>
-            <strong className="txt-amber">{metrics.inProgress}</strong>
+            <strong className="txt-amber">{batchMetrics.inProgress}</strong>
             <small>Submitted / Amazon processing</small>
           </div>
           <div className="pub-card pub-kpi-card">
             <span className="pub-caps">LIVE ON AMAZON</span>
-            <strong className="txt-green">{metrics.listed}</strong>
+            <strong className="txt-green">{batchMetrics.listed}</strong>
             <small>Confirmed active (LISTED)</small>
           </div>
           <div className="pub-card pub-kpi-card">
             <span className="pub-caps">ACTION REQUIRED</span>
-            <strong className="txt-red">{metrics.actionRequired}</strong>
+            <strong className="txt-red">{batchMetrics.actionRequired}</strong>
             <small>Amazon catalog issues to resolve</small>
           </div>
         </section>
@@ -359,7 +507,7 @@ export default function PublishPage() {
               </div>
             </div>
 
-            {loadingOverview && listings.length === 0 ? (
+            {loadingOverview && activeBatchListings.length === 0 ? (
               <div className="pub-skel-stack">
                 {[0, 1, 2, 3].map((i) => (
                   <Skeleton key={i} height={64} />

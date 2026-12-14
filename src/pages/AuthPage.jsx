@@ -22,13 +22,27 @@ const EyeToggleIcon = ({ visible }) =>
         </svg>
     );
 
+// Strict Email Format Validation (rejects missing TLD like user@gmail, spaces, or double dots)
+const isValidEmailFormat = (email = "") => {
+    const trimmed = email.trim();
+    if (!trimmed || /\.\./.test(trimmed)) return false;
+    return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmed);
+};
+
+// Full Name Validation (letters & spaces only, 2-50 chars)
+const isValidFullName = (name = "") => {
+    const trimmed = name.trim();
+    return /^[A-Za-z][A-Za-z\s.'-]{1,49}$/.test(trimmed);
+};
+
 // Password Strength Evaluation Helper
 const evaluatePassword = (pwd = "") => {
+    const hasNoSpaces = !/\s/.test(pwd);
     const rules = [
         {
             id: "length",
             label: "8 to 64 characters long",
-            passed: pwd.length >= 8 && pwd.length <= 64,
+            passed: pwd.length >= 8 && pwd.length <= 64 && hasNoSpaces,
         },
         {
             id: "uppercase",
@@ -48,7 +62,7 @@ const evaluatePassword = (pwd = "") => {
         {
             id: "special",
             label: "At least 1 special character (!@#$%^&*)",
-            passed: /[^A-Za-z0-9]/.test(pwd),
+            passed: /[^A-Za-z0-9\s]/.test(pwd),
         },
     ];
 
@@ -110,6 +124,41 @@ const PasswordRequirements = ({ passwordValue }) => {
     );
 };
 
+// Helper to safely extract user object from auth response or storage
+const extractLoggedInUser = (authRes) => {
+    if (authRes?.user) return authRes.user;
+    if (authRes?.data?.user) return authRes.data.user;
+    if (authRes && (authRes._id || authRes.id || authRes.email)) return authRes;
+    try {
+        const stored =
+            localStorage.getItem("amazonmap_user") ||
+            localStorage.getItem("user");
+        if (stored) return JSON.parse(stored);
+    } catch {
+        // Ignore storage read errors
+    }
+    return null;
+};
+
+// Check whether user still needs to complete the /onboarding wizard
+const shouldRedirectToOnboarding = (userObj) => {
+    if (!userObj) return false;
+    if (userObj.onboardingCompleted === false || userObj.isOnboarded === false) {
+        return true;
+    }
+    const hasExistingWorkspace =
+        Boolean(
+            userObj.activeWorkspaceId ||
+            userObj.workspaceId ||
+            userObj.defaultWorkspaceId
+        ) ||
+        (Array.isArray(userObj.workspaces) && userObj.workspaces.length > 0) ||
+        userObj.onboardingCompleted === true ||
+        userObj.isOnboarded === true;
+
+    return !hasExistingWorkspace;
+};
+
 const AuthPage = () => {
     const navigate = useNavigate();
     const { token: urlResetToken } = useParams();
@@ -160,30 +209,55 @@ const AuthPage = () => {
 
         try {
             if (mode === "login") {
-                await login({ email: formData.email, password: formData.password });
-                navigate("/dashboard");
+                if (!isValidEmailFormat(formData.email)) {
+                    throw new Error("Please enter a valid email address (e.g. name@gmail.com).");
+                }
+                if (!formData.password.trim()) {
+                    throw new Error("Please enter your password.");
+                }
+                const res = await login({
+                    email: formData.email.trim().toLowerCase(),
+                    password: formData.password,
+                });
+                if (res?.success === false || (!res?.accessToken && !res?.token && !res?.user)) {
+                    throw new Error(res?.message || "Invalid email or password.");
+                }
+                const userObj = extractLoggedInUser(res);
+                navigate(shouldRedirectToOnboarding(userObj) ? "/onboarding" : "/dashboard");
             } else if (mode === "register") {
+                if (!isValidFullName(formData.fullName)) {
+                    throw new Error("Please enter a valid full name (letters only, at least 2 characters).");
+                }
+                if (!isValidEmailFormat(formData.email)) {
+                    throw new Error("Please enter a valid email address (e.g. name@gmail.com).");
+                }
                 if (!evaluatePassword(formData.password).isStrong) {
-                    throw new Error("Please meet all password requirements before creating an account.");
+                    throw new Error("Please meet all password requirements (no spaces allowed) before creating an account.");
                 }
                 await register({
-                    fullName: formData.fullName,
-                    email: formData.email,
+                    fullName: formData.fullName.trim(),
+                    email: formData.email.trim().toLowerCase(),
                     password: formData.password,
                 });
                 setFormData((prev) => ({ ...prev, password: "" }));
                 setMode("login");
             } else if (mode === "forgot") {
-                const res = await forgotPassword({ email: formData.email });
+                if (!isValidEmailFormat(formData.email)) {
+                    throw new Error("Please enter a valid email address (e.g. name@gmail.com).");
+                }
+                const res = await forgotPassword({ email: formData.email.trim().toLowerCase() });
                 if (res?.demoResetToken) {
                     setFormData((prev) => ({ ...prev, token: res.demoResetToken }));
                 }
             } else if (mode === "reset") {
+                if (!formData.token.trim()) {
+                    throw new Error("Please enter a valid reset token.");
+                }
                 if (!evaluatePassword(formData.newPassword).isStrong) {
-                    throw new Error("New password must meet all password strength requirements.");
+                    throw new Error("New password must meet all password strength requirements (no spaces allowed).");
                 }
                 await resetPassword({
-                    token: formData.token,
+                    token: formData.token.trim(),
                     newPassword: formData.newPassword,
                 });
                 setFormData((prev) => ({ ...prev, newPassword: "", password: "" }));
@@ -200,8 +274,9 @@ const AuthPage = () => {
     const handleGoogleContinue = async () => {
         setStatusBanner(null);
         try {
-            await loginWithGoogle();
-            navigate("/onboarding");
+            const res = await loginWithGoogle();
+            const userObj = extractLoggedInUser(res);
+            navigate(shouldRedirectToOnboarding(userObj) ? "/onboarding" : "/dashboard");
         } catch (err) {
             setStatusBanner({
                 type: "error",
@@ -346,7 +421,7 @@ const AuthPage = () => {
                     )}
 
                     {/* Form */}
-                    <form onSubmit={handleSubmit} className="auth-form">
+                    <form onSubmit={handleSubmit} className="auth-form" noValidate>
                         {mode === "register" && (
                             <div className="auth-field">
                                 <label htmlFor="fullName">Full Name</label>

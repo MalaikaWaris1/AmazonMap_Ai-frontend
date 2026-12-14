@@ -26,6 +26,9 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { getWorkspaceListingsOverviewApi } from "../api/amazonListingService.js";
 import { useValidation } from "../context/ValidationContext.jsx";
 import { VALIDATION_SCHEMA_VERSION } from "../api/validationService.js";
 import "./ValidationPage.css";
@@ -37,6 +40,144 @@ const STATUS_TABS = [
   { id: "READY_FOR_REVIEW", label: "Ready for Review" },
   { id: "TRANSFORMED", label: "Pending" },
 ];
+
+const MAPPED_READY_STATUSES = new Set(["mapped", "approved", "needs_review"]);
+
+function readLocalListedItems(workspaceId) {
+  const items = [];
+  try {
+    const all = JSON.parse(
+      localStorage.getItem("amazonmap_amazon_listings") || "{}"
+    );
+    const list =
+      workspaceId && Array.isArray(all[workspaceId])
+        ? all[workspaceId]
+        : Object.values(all).flat();
+
+    list.forEach((l) => {
+      if (
+        l &&
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      ) {
+        items.push(l);
+      }
+    });
+  } catch {
+    // Ignore storage read errors
+  }
+  return items;
+}
+
+function getMatchedListedTimestamp(item, listedItems) {
+  const itemListingId = String(item._id || item.listingId || "").trim();
+  const prodId = String(item.productId?._id || item.productId || "").trim();
+  const shopifyId = String(
+    item.shopifyProductId || item.originalData?.shopifyProductId || ""
+  ).trim();
+  const itemSkus = [
+    item.sku,
+    item.cleanedData?.sku,
+    item.originalData?.sku,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).trim().toUpperCase())
+    .filter((s) => s !== "N/A");
+
+  const itemTitle = String(
+    item.candidatePayload?.item_name ||
+      item.cleanedData?.title ||
+      item.originalData?.title ||
+      item.title ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+
+  for (const l of listedItems) {
+    const lId = String(l._id || l.listingId || "").trim();
+    const lProdId = String(l.productId?._id || l.productId || "").trim();
+    const lShopifyId = String(l.shopifyProductId || "").trim();
+    const lSku = String(l.sku || "").trim().toUpperCase();
+    const lTitle = String(l.candidatePayload?.item_name || l.title || "")
+      .trim()
+      .toLowerCase();
+
+    const isMatch =
+      (itemListingId && lId && itemListingId === lId) ||
+      (prodId && lProdId && prodId === lProdId) ||
+      (shopifyId && lShopifyId && shopifyId === lShopifyId) ||
+      (lSku && lSku !== "N/A" && itemSkus.includes(lSku)) ||
+      (itemTitle && lTitle && itemTitle === lTitle);
+
+    if (isMatch) {
+      return new Date(
+        l.listedAt || l.updatedAt || l.createdAt || 0
+      ).getTime();
+    }
+  }
+
+  return null;
+}
+
+function filterActiveValidationListings(
+  rawListings,
+  listedItems,
+  mappedProductIds,
+  focusListingId = null,
+  focusProductId = null
+) {
+  const mappedSet = Array.isArray(mappedProductIds)
+    ? new Set(mappedProductIds)
+    : null;
+
+  return (rawListings || [])
+    .filter((item) => {
+      const itemListingId = String(item._id || item.listingId || "").trim();
+      const itemProdId = String(
+        item.productId?._id || item.productId || ""
+      ).trim();
+
+      if (
+        (focusListingId && itemListingId === String(focusListingId)) ||
+        (focusProductId && itemProdId === String(focusProductId))
+      ) {
+        return true;
+      }
+
+      const itemStatus = String(item.status || "").toUpperCase();
+      if (["LISTED", "PUBLISHED"].includes(itemStatus)) return false;
+
+      // Only include items that went through previous pipeline steps (AI Mapping + Rule Transformation)
+      if (mappedSet !== null) {
+        if (!itemProdId || !mappedSet.has(itemProdId)) return false;
+      } else if (item.aiMapping?.status) {
+        if (
+          !MAPPED_READY_STATUSES.has(
+            String(item.aiMapping.status).toLowerCase()
+          )
+        ) {
+          return false;
+        }
+      }
+
+      const listedAt = getMatchedListedTimestamp(item, listedItems);
+      if (listedAt !== null) {
+        const latestActivityAt = new Date(
+          item.importedAt || item.transformedAt || item.updatedAt || 0
+        ).getTime();
+        if (latestActivityAt > listedAt) return true;
+        return false;
+      }
+
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const tA = new Date(a.importedAt || a.createdAt || 0).getTime();
+      const tB = new Date(b.importedAt || b.createdAt || 0).getTime();
+      return tB - tA;
+    });
+}
 
 // Utility function to format attribute values for display in the inspector panel, handling undefined, null, empty strings, booleans, arrays, and objects
 function formatAttributeValue(val) {
@@ -54,6 +195,9 @@ export default function ValidationPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const inspectorRef = useRef(null);
+
+  const { accessToken } = useAuth();
+  const { activeWorkspace } = useWorkspace();
 
   const {
     metrics,
@@ -78,10 +222,73 @@ export default function ValidationPage() {
     revalidateSingle,
   } = useValidation();
 
+  const workspaceId = activeWorkspace?._id || "ws_demo_active";
+
   const [searchQuery, setSearchQuery] = useState("");
   const [showPayloadJson, setShowPayloadJson] = useState(false);
+  const [remoteListedItems, setRemoteListedItems] = useState([]);
+  const [mappedProductIds, setMappedProductIds] = useState(null);
+  const [revalidatingActiveBatch, setRevalidatingActiveBatch] = useState(false);
+  const [cachedActiveMetrics, setCachedActiveMetrics] = useState(null);
 
-  // Sequential load + revalidation so neither the returned item nor other PENDING items stay stuck
+  const allListedItems = useMemo(
+    () => [...readLocalListedItems(workspaceId), ...remoteListedItems],
+    [workspaceId, remoteListedItems]
+  );
+
+  // Exclude already-live products & unmapped products so validation runs ONLY on the new pipeline items
+  const activeListings = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const focusListingId =
+      location.state?.focusListingId || params.get("listingId");
+    const focusProductId =
+      location.state?.focusProductId || params.get("productId");
+
+    return filterActiveValidationListings(
+      listings,
+      allListedItems,
+      mappedProductIds,
+      focusListingId,
+      focusProductId
+    );
+  }, [
+    listings,
+    allListedItems,
+    mappedProductIds,
+    location.search,
+    location.state,
+  ]);
+
+  // Keep KPI counts scoped strictly to the active new products even when switching status tabs
+  useEffect(() => {
+    if (statusFilter === "") {
+      setCachedActiveMetrics({
+        readyForReview: activeListings.filter(
+          (l) => l.status === "READY_FOR_REVIEW"
+        ).length,
+        validationFailed: activeListings.filter(
+          (l) => l.status === "VALIDATION_FAILED"
+        ).length,
+        pendingValidation: activeListings.filter(
+          (l) => l.status === "TRANSFORMED"
+        ).length,
+      });
+    }
+  }, [activeListings, statusFilter]);
+
+  const activeMetrics = cachedActiveMetrics || {
+    readyForReview: activeListings.filter(
+      (l) => l.status === "READY_FOR_REVIEW"
+    ).length,
+    validationFailed: activeListings.filter(
+      (l) => l.status === "VALIDATION_FAILED"
+    ).length,
+    pendingValidation: activeListings.filter(
+      (l) => l.status === "TRANSFORMED"
+    ).length,
+  };
+
+  // Sequential load + targeted validation ONLY on active new listings
   useEffect(() => {
     let active = true;
 
@@ -95,15 +302,72 @@ export default function ValidationPage() {
         location.state?.autoRevalidate || params.get("revalidate") === "1"
       );
 
+      const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+      const headers = {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(workspaceId ? { "x-workspace-id": workspaceId } : {}),
+      };
+
       setStatusFilter("");
-      const res = await loadOverview({ status: "" });
+      const [res, overviewRes, mappingRes] = await Promise.all([
+        loadOverview({ status: "" }),
+        getWorkspaceListingsOverviewApi({ workspaceId }, accessToken).catch(
+          () => null
+        ),
+        fetch(`${apiBase}/api/v1/ai-mapping/products?page=1&limit=100`, {
+          headers,
+          credentials: "include",
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
       if (!active) return;
 
+      const rawOverview =
+        overviewRes?.listings ||
+        overviewRes?.data?.listings ||
+        (Array.isArray(overviewRes?.data) ? overviewRes.data : null) ||
+        (Array.isArray(overviewRes) ? overviewRes : []);
+
+      const listed = rawOverview.filter((l) =>
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      );
+      setRemoteListedItems(listed);
+
+      const rawMappedProducts =
+        mappingRes?.products ||
+        mappingRes?.data?.products ||
+        (Array.isArray(mappingRes?.data) ? mappingRes.data : null) ||
+        (Array.isArray(mappingRes) ? mappingRes : null);
+
+      const readyIds = Array.isArray(rawMappedProducts)
+        ? rawMappedProducts
+            .filter((p) =>
+              MAPPED_READY_STATUSES.has(
+                String(p.aiMapping?.status || "").toLowerCase()
+              )
+            )
+            .map((p) => String(p._id))
+        : null;
+      setMappedProductIds(readyIds);
+
+      const combinedListed = [
+        ...readLocalListedItems(workspaceId),
+        ...listed,
+      ];
       const freshListings = res?.listings || [];
+      const freshActiveListings = filterActiveValidationListings(
+        freshListings,
+        combinedListed,
+        readyIds,
+        focusListingId,
+        focusProductId
+      );
+
       let matchedId = null;
 
       if (focusListingId || focusProductId) {
-        const matched = freshListings.find((item) => {
+        const matched = freshActiveListings.find((item) => {
           const itemListingId = String(item._id || item.listingId || "");
           const itemProductId = String(item.productId || "");
           return (
@@ -123,18 +387,29 @@ export default function ValidationPage() {
         }
       }
 
-      // Validate any remaining PENDING (TRANSFORMED) listings so previously ready/ready-to-pass items don't stay stuck
-      const hasOtherPending = freshListings.some((item) => {
+      // Validate ONLY the pending (TRANSFORMED) listings among the new active products
+      const pendingActiveItems = freshActiveListings.filter((item) => {
         const id = String(item._id || item.listingId || "");
         if (matchedId && id === String(matchedId)) return false;
         return item.status === "TRANSFORMED";
       });
 
-      if (
-        hasOtherPending ||
-        (!matchedId && (res?.metrics?.pendingValidation ?? 0) > 0)
-      ) {
-        await triggerWorkspaceValidation();
+      if (pendingActiveItems.length > 0) {
+        setRevalidatingActiveBatch(true);
+        try {
+          for (const item of pendingActiveItems) {
+            if (!active) return;
+            const itemId = item._id || item.listingId;
+            if (itemId) {
+              await revalidateSingle(itemId);
+            }
+          }
+          if (active) {
+            await loadOverview({ status: "" });
+          }
+        } finally {
+          if (active) setRevalidatingActiveBatch(false);
+        }
         if (!active) return;
       }
 
@@ -146,6 +421,10 @@ export default function ValidationPage() {
             block: "start",
           });
         }, 120);
+      } else if (freshActiveListings.length > 0) {
+        const firstActiveId =
+          freshActiveListings[0]._id || freshActiveListings[0].listingId;
+        if (firstActiveId) setSelectedListingId(firstActiveId);
       }
     })();
 
@@ -153,20 +432,32 @@ export default function ValidationPage() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key]);
+  }, [location.key, workspaceId, accessToken]);
+
+  // Keep selectedListingId pointed at an active new listing
+  useEffect(() => {
+    if (activeListings.length === 0) return;
+    const isSelectedValid = activeListings.some(
+      (l) => String(l._id || l.listingId) === String(selectedListingId)
+    );
+    if (!isSelectedValid) {
+      const firstId = activeListings[0]._id || activeListings[0].listingId;
+      if (firstId) setSelectedListingId(firstId);
+    }
+  }, [activeListings, selectedListingId, setSelectedListingId]);
 
   const activeListing = useMemo(() => {
     return (
-      listings.find(
+      activeListings.find(
         (l) => String(l._id || l.listingId) === String(selectedListingId)
       ) || null
     );
-  }, [listings, selectedListingId]);
+  }, [activeListings, selectedListingId]);
 
   const filteredListings = useMemo(() => {
-    if (!searchQuery.trim()) return listings;
+    if (!searchQuery.trim()) return activeListings;
     const q = searchQuery.trim().toLowerCase();
-    return listings.filter((item) => {
+    return activeListings.filter((item) => {
       const title = (
         item.candidatePayload?.item_name ||
         item.title ||
@@ -176,11 +467,32 @@ export default function ValidationPage() {
       const pt = (item.productType || "").toLowerCase();
       return title.includes(q) || sku.includes(q) || pt.includes(q);
     });
-  }, [listings, searchQuery]);
+  }, [activeListings, searchQuery]);
 
   const handleTabChange = (nextStatus) => {
     setStatusFilter(nextStatus);
     loadOverview({ status: nextStatus });
+  };
+
+  // Re-validates ONLY the active new products instead of older live products
+  const handleRevalidateActiveCatalog = async () => {
+    if (activeListings.length === 0) {
+      await triggerWorkspaceValidation();
+      return;
+    }
+
+    setRevalidatingActiveBatch(true);
+    try {
+      for (const item of activeListings) {
+        const itemId = item._id || item.listingId;
+        if (itemId) {
+          await revalidateSingle(itemId);
+        }
+      }
+      await loadOverview({ status: statusFilter });
+    } finally {
+      setRevalidatingActiveBatch(false);
+    }
   };
 
   const latestReport = activeListing?.latestValidationId || null;
@@ -298,6 +610,8 @@ export default function ValidationPage() {
     return baseAttrs;
   }, [activeListing, payload, allIssues]);
 
+  const isBatchBusy = runningBatch || revalidatingActiveBatch;
+
   return (
     <AppShell
       title="Validation Gate"
@@ -340,16 +654,16 @@ export default function ValidationPage() {
             <button
               type="button"
               className="val-btn-primary"
-              onClick={triggerWorkspaceValidation}
-              disabled={runningBatch}
+              onClick={handleRevalidateActiveCatalog}
+              disabled={isBatchBusy}
             >
-              {runningBatch ? (
+              {isBatchBusy ? (
                 <Loader2 size={15} className="val-spin" />
               ) : (
                 <Play size={15} />
               )}
               <span>
-                {runningBatch ? "Re-Validating..." : "Re-Validate Catalog"}
+                {isBatchBusy ? "Re-Validating..." : "Re-Validate Catalog"}
               </span>
             </button>
           </div>
@@ -393,7 +707,7 @@ export default function ValidationPage() {
         <section className="val-kpi-grid">
           <div className="val-card val-kpi-card">
             <span className="val-caps">READY FOR REVIEW</span>
-            <strong className="txt-green">{metrics.readyForReview}</strong>
+            <strong className="txt-green">{activeMetrics.readyForReview}</strong>
             <small>
               <code>canApprove: true</code> · 0 blocking errors
             </small>
@@ -401,7 +715,7 @@ export default function ValidationPage() {
 
           <div className="val-card val-kpi-card">
             <span className="val-caps">VALIDATION FAILED</span>
-            <strong className="txt-red">{metrics.validationFailed}</strong>
+            <strong className="txt-red">{activeMetrics.validationFailed}</strong>
             <small>
               <code>canApprove: false</code> · Blocking errors found
             </small>
@@ -409,7 +723,7 @@ export default function ValidationPage() {
 
           <div className="val-card val-kpi-card">
             <span className="val-caps">PENDING VALIDATION</span>
-            <strong className="txt-amber">{metrics.pendingValidation}</strong>
+            <strong className="txt-amber">{activeMetrics.pendingValidation}</strong>
             <small>
               In <code>TRANSFORMED</code> state awaiting gate check
             </small>
@@ -586,7 +900,7 @@ export default function ValidationPage() {
                     <button
                       type="button"
                       className="val-btn-ghost"
-                      disabled={revalidatingSingle}
+                      disabled={revalidatingSingle || isBatchBusy}
                       onClick={() =>
                         revalidateSingle(
                           activeListing._id || activeListing.listingId
@@ -906,11 +1220,11 @@ export default function ValidationPage() {
         {/* Gate Readiness Bar */}
         <div className="val-gate-summary">
           <span>
-            <strong>{metrics.readyForReview}</strong> of{" "}
+            <strong>{activeMetrics.readyForReview}</strong> of{" "}
             <strong>
-              {metrics.readyForReview +
-                metrics.validationFailed +
-                metrics.pendingValidation}
+              {activeMetrics.readyForReview +
+                activeMetrics.validationFailed +
+                activeMetrics.pendingValidation}
             </strong>{" "}
             listings unlocked (<code>canApprove: true</code>) for Seller Review
           </span>

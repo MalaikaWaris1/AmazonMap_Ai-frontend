@@ -36,6 +36,43 @@ const toSlug = (text) =>
         .replace(/[^a-z0-9-]+/g, "-")
         .replace(/^-+|-+$/g, "");
 
+// Verify that a cached workspace actually belongs to the currently logged-in user
+const isWorkspaceOwnedByUser = (workspace, currentUser) => {
+    if (!workspace?._id || !currentUser) return false;
+    const currentUserId = String(currentUser._id || currentUser.id || "").trim();
+    if (!currentUserId) return true;
+
+    const ownerId = String(
+        workspace.ownerId?._id ||
+        workspace.ownerId ||
+        workspace.userId?._id ||
+        workspace.userId ||
+        workspace.createdBy?._id ||
+        workspace.createdBy ||
+        ""
+    ).trim();
+
+    if (ownerId && ownerId !== currentUserId) {
+        const members = Array.isArray(workspace.members) ? workspace.members : [];
+        const isMember = members.some((m) => {
+            const mId = String(m?.userId?._id || m?.userId || m?._id || m || "").trim();
+            return mId && mId === currentUserId;
+        });
+        if (!isMember) return false;
+    }
+
+    if (
+        Array.isArray(currentUser.workspaces) &&
+        currentUser.workspaces.length === 0 &&
+        !currentUser.activeWorkspaceId &&
+        !currentUser.workspaceId
+    ) {
+        return false;
+    }
+
+    return true;
+};
+
 export default function OnboardingWizard() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -139,17 +176,21 @@ export default function OnboardingWizard() {
         setSearchParams({}, { replace: true });
     }, [searchParams, setSearchParams]);
 
-    // Check Existing Setup Once on Load
+    // Check Existing Setup Once on Load (after WorkspaceContext finishes initial sync)
     useEffect(() => {
-        if (initialCheckDone.current) return;
+        if (wsLoading || initialCheckDone.current) return;
         initialCheckDone.current = true;
 
         const isNewMode = searchParams.get("new") === "true";
 
         const checkExistingProgress = async () => {
-            if (isNewMode || !activeWorkspace?._id) {
-                if (isNewMode) {
+            const belongsToCurrentUser = isWorkspaceOwnedByUser(activeWorkspace, user);
+
+            if (isNewMode || !activeWorkspace?._id || !belongsToCurrentUser) {
+                if (isNewMode || (activeWorkspace?._id && !belongsToCurrentUser)) {
                     resetToNewWorkspace(false);
+                }
+                if (isNewMode) {
                     setSearchParams({}, { replace: true });
                 }
                 setCheckingSetup(false);
@@ -197,7 +238,7 @@ export default function OnboardingWizard() {
 
         checkExistingProgress();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [wsLoading]);
 
     // Step 4 Loader -> Move to Shopify Connection
     useEffect(() => {

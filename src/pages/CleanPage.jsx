@@ -17,6 +17,9 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { getWorkspaceListingsOverviewApi } from "../api/amazonListingService.js";
 import { useDataCleaning } from "../context/DataCleaningContext.jsx";
 import "./CleanPage.css";
 
@@ -34,8 +37,79 @@ const BAR_PATTERNS = {
   reconciled: [84, 88, 86, 94, 90],
 };
 
+function readLocalListedItems(workspaceId) {
+  const items = [];
+  try {
+    const all = JSON.parse(
+      localStorage.getItem("amazonmap_amazon_listings") || "{}"
+    );
+    const list =
+      workspaceId && Array.isArray(all[workspaceId])
+        ? all[workspaceId]
+        : Object.values(all).flat();
+
+    list.forEach((l) => {
+      if (
+        l &&
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      ) {
+        items.push(l);
+      }
+    });
+  } catch {
+    // Ignore storage read errors
+  }
+  return items;
+}
+
+function getMatchedListedTimestamp(product, listedItems) {
+  const prodId = String(product._id || "").trim();
+  const shopifyId = String(
+    product.shopifyProductId || product.originalData?.shopifyProductId || ""
+  ).trim();
+  const prodSkus = [
+    product.cleanedData?.sku,
+    product.originalData?.sku,
+    product.sku,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).trim().toUpperCase())
+    .filter((s) => s !== "N/A");
+
+  const prodTitle = String(
+    product.cleanedData?.title || product.originalData?.title || product.title || ""
+  )
+    .trim()
+    .toLowerCase();
+
+  for (const l of listedItems) {
+    const lProdId = String(l.productId?._id || l.productId || "").trim();
+    const lShopifyId = String(l.shopifyProductId || "").trim();
+    const lSku = String(l.sku || "").trim().toUpperCase();
+    const lTitle = String(l.candidatePayload?.item_name || l.title || "")
+      .trim()
+      .toLowerCase();
+
+    const isMatch =
+      (prodId && lProdId && prodId === lProdId) ||
+      (shopifyId && lShopifyId && shopifyId === lShopifyId) ||
+      (lSku && lSku !== "N/A" && prodSkus.includes(lSku)) ||
+      (prodTitle && lTitle && prodTitle === lTitle);
+
+    if (isMatch) {
+      return new Date(
+        l.listedAt || l.updatedAt || l.createdAt || 0
+      ).getTime();
+    }
+  }
+
+  return null;
+}
+
 export default function CleanPage() {
   const navigate = useNavigate();
+  const { accessToken } = useAuth();
+  const { activeWorkspace } = useWorkspace();
   const {
     metrics,
     products,
@@ -59,6 +133,61 @@ export default function CleanPage() {
   } = useDataCleaning();
 
   const [viewMode, setViewMode] = useState("side-by-side");
+  const [remoteListedItems, setRemoteListedItems] = useState([]);
+
+  const workspaceId = activeWorkspace?._id || "ws_demo_active";
+
+  // Fetch already-listed items so previously published products do not reappear
+  useEffect(() => {
+    let active = true;
+    getWorkspaceListingsOverviewApi({ workspaceId }, accessToken)
+      .then((res) => {
+        if (!active) return;
+        const listed = (res?.listings || []).filter((l) =>
+          ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+        );
+        setRemoteListedItems(listed);
+      })
+      .catch(() => {
+        if (active) setRemoteListedItems([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, accessToken, products.length]);
+
+  const allListedItems = [
+    ...readLocalListedItems(workspaceId),
+    ...remoteListedItems,
+  ];
+
+  // Exclude already-live products (unless newly/re-imported) & show newest first
+  const activeProducts = products
+    .filter((p) => {
+      const prodStatus = String(p.status || "").toUpperCase();
+      if (["LISTED", "PUBLISHED"].includes(prodStatus)) return false;
+
+      const listedAt = getMatchedListedTimestamp(p, allListedItems);
+      if (listedAt !== null) {
+        if (prodStatus === "IMPORTED") return true;
+        const latestProductTime = Math.max(
+          p.importedAt ? new Date(p.importedAt).getTime() : 0,
+          p.updatedAt ? new Date(p.updatedAt).getTime() : 0,
+          p.createdAt ? new Date(p.createdAt).getTime() : 0
+        );
+        if (latestProductTime > listedAt) return true;
+        return false;
+      }
+
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const tA = new Date(a.importedAt || a.createdAt || 0).getTime();
+      const tB = new Date(b.importedAt || b.createdAt || 0).getTime();
+      return tB - tA;
+    });
 
   useEffect(() => {
     let active = true;
@@ -68,8 +197,27 @@ export default function CleanPage() {
 
       if (!currentMetrics || currentMetrics.totalProducts === 0) {
         await runCleaningPipeline();
+        if (active) {
+          await loadProducts({ status: "", search: "", page: 1, limit: 100 });
+        }
       } else {
-        await loadProducts({ status: "", search: "", page: 1 });
+        const res = await loadProducts({
+          status: "",
+          search: "",
+          page: 1,
+          limit: 100,
+        });
+        if (!active) return;
+        const loadedList = res?.products || res?.data?.products || [];
+        const hasUncleanedImports = loadedList.some(
+          (item) => String(item.status || "").toUpperCase() === "IMPORTED"
+        );
+        if (hasUncleanedImports) {
+          await runCleaningPipeline();
+          if (active) {
+            await loadProducts({ status: "", search: "", page: 1, limit: 100 });
+          }
+        }
       }
     })();
 
@@ -79,37 +227,63 @@ export default function CleanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Ensure the comparison inspector always selects the newly imported/active product
+  useEffect(() => {
+    if (
+      activeProducts.length > 0 &&
+      !activeProducts.some((p) => String(p._id) === String(selectedProductId))
+    ) {
+      loadComparison(activeProducts[0]._id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProducts.length, selectedProductId]);
+
   const handleFilterClick = (nextStatus) => {
     setStatusFilter(nextStatus);
-    loadProducts({ status: nextStatus, search: searchQuery, page: 1 });
+    loadProducts({
+      status: nextStatus,
+      search: searchQuery,
+      page: 1,
+      limit: 100,
+    });
   };
 
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setSearchQuery(val);
-    loadProducts({ status: statusFilter, search: val, page: 1 });
+    loadProducts({
+      status: statusFilter,
+      search: val,
+      page: 1,
+      limit: 100,
+    });
   };
 
   const handlePageChange = (nextPage) => {
     if (nextPage < 1 || nextPage > pagination.totalPages) return;
-    loadProducts({ status: statusFilter, search: searchQuery, page: nextPage });
+    loadProducts({
+      status: statusFilter,
+      search: searchQuery,
+      page: nextPage,
+      limit: 100,
+    });
   };
 
-  const currentIndex = products.findIndex(
+  const currentIndex = activeProducts.findIndex(
     (p) => String(p._id) === String(selectedProductId)
   );
 
   const handlePrevProduct = () => {
-    if (products.length <= 1) return;
+    if (activeProducts.length <= 1) return;
     const prevIndex =
-      currentIndex <= 0 ? products.length - 1 : currentIndex - 1;
-    loadComparison(products[prevIndex]._id);
+      currentIndex <= 0 ? activeProducts.length - 1 : currentIndex - 1;
+    loadComparison(activeProducts[prevIndex]._id);
   };
 
   const handleNextProduct = () => {
-    if (products.length <= 1) return;
-    const nextIndex = (currentIndex + 1) % products.length;
-    loadComparison(products[nextIndex]._id);
+    if (activeProducts.length <= 1) return;
+    const nextIndex = (currentIndex + 1) % activeProducts.length;
+    loadComparison(activeProducts[nextIndex]._id);
   };
 
   const getBadgeClass = (badge) => {
@@ -122,7 +296,8 @@ export default function CleanPage() {
   const cleaned = comparison?.cleanedView || {};
 
   const activeProductSummary =
-    products.find((p) => String(p._id) === String(selectedProductId)) || null;
+    activeProducts.find((p) => String(p._id) === String(selectedProductId)) ||
+    null;
 
   const isBrandMissing =
     !cleaned.brand ||
@@ -333,7 +508,10 @@ export default function CleanPage() {
                   Click any product row to inspect its automated raw-to-cleaned transformation below
                 </p>
               </div>
-              <span className="cln-count-tag">{pagination.total} items</span>
+              <span className="cln-count-tag">
+                {activeProducts.length}{" "}
+                {activeProducts.length === 1 ? "item" : "items"}
+              </span>
             </div>
 
             <div className="cln-filter-bar">
@@ -369,14 +547,14 @@ export default function CleanPage() {
                   <Skeleton key={i} height={60} />
                 ))}
               </div>
-            ) : products.length === 0 ? (
+            ) : activeProducts.length === 0 ? (
               <div className="cln-empty">
                 <Sparkles size={22} />
-                <p>No products match the current filter.</p>
+                <p>No newly imported products pending cleaning in this view.</p>
               </div>
             ) : (
               <div className="cln-product-list">
-                {products.map((item) => {
+                {activeProducts.map((item) => {
                   const isSelected =
                     String(item._id) === String(selectedProductId);
                   const displayTitle =
@@ -600,8 +778,8 @@ export default function CleanPage() {
                 <div className="cln-inspector-footer">
                   <span className="cln-inspector-count">
                     {currentIndex >= 0
-                      ? `Inspecting item ${currentIndex + 1} of ${products.length}`
-                      : `${products.length} items in current view`}
+                      ? `Inspecting item ${currentIndex + 1} of ${activeProducts.length}`
+                      : `${activeProducts.length} items in current view`}
                   </span>
 
                   <div className="cln-inspector-nav">
@@ -609,7 +787,7 @@ export default function CleanPage() {
                       type="button"
                       className="cln-btn-nav"
                       onClick={handlePrevProduct}
-                      disabled={products.length <= 1}
+                      disabled={activeProducts.length <= 1}
                     >
                       <ArrowLeft size={15} />
                       <span>Previous Product</span>
@@ -619,7 +797,7 @@ export default function CleanPage() {
                       type="button"
                       className="cln-btn-nav cln-btn-nav--primary"
                       onClick={handleNextProduct}
-                      disabled={products.length <= 1}
+                      disabled={activeProducts.length <= 1}
                     >
                       <span>Next Product</span>
                       <ArrowRight size={15} />

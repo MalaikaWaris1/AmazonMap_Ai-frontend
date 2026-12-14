@@ -26,6 +26,9 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { getWorkspaceListingsOverviewApi } from "../api/amazonListingService.js";
 import { useSellerReview } from "../context/SellerReviewContext.jsx";
 import "./SellerReviewPage.css";
 
@@ -37,6 +40,89 @@ const QUEUE_TABS = [
   { id: "APPROVED", label: "Approved" },
   { id: "REJECTED", label: "Rejected" },
 ];
+
+const MAPPED_READY_STATUSES = new Set(["mapped", "approved", "needs_review"]);
+
+function readLocalListedItems(workspaceId) {
+  const items = [];
+  try {
+    const all = JSON.parse(
+      localStorage.getItem("amazonmap_amazon_listings") || "{}"
+    );
+    const list =
+      workspaceId && Array.isArray(all[workspaceId])
+        ? all[workspaceId]
+        : Object.values(all).flat();
+
+    list.forEach((l) => {
+      if (
+        l &&
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      ) {
+        items.push(l);
+      }
+    });
+  } catch {
+    // Ignore storage read errors
+  }
+  return items;
+}
+
+function getMatchedListedTimestamp(item, listedItems) {
+  const itemListingId = String(item._id || item.listingId || "").trim();
+  const prodId = String(item.productId?._id || item.productId || "").trim();
+  const shopifyId = String(
+    item.shopifyProductId ||
+      item.productId?.shopifyProductId ||
+      item.originalData?.shopifyProductId ||
+      ""
+  ).trim();
+  const itemSkus = [
+    item.sku,
+    item.productId?.sku,
+    item.cleanedData?.sku,
+    item.originalData?.sku,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).trim().toUpperCase())
+    .filter((s) => s !== "N/A");
+
+  const itemTitle = String(
+    item.candidatePayload?.item_name ||
+      item.productId?.title ||
+      item.cleanedData?.title ||
+      item.originalData?.title ||
+      item.title ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+
+  for (const l of listedItems) {
+    const lId = String(l._id || l.listingId || "").trim();
+    const lProdId = String(l.productId?._id || l.productId || "").trim();
+    const lShopifyId = String(l.shopifyProductId || "").trim();
+    const lSku = String(l.sku || "").trim().toUpperCase();
+    const lTitle = String(l.candidatePayload?.item_name || l.title || "")
+      .trim()
+      .toLowerCase();
+
+    const isMatch =
+      (itemListingId && lId && itemListingId === lId) ||
+      (prodId && lProdId && prodId === lProdId) ||
+      (shopifyId && lShopifyId && shopifyId === lShopifyId) ||
+      (lSku && lSku !== "N/A" && itemSkus.includes(lSku)) ||
+      (itemTitle && lTitle && itemTitle === lTitle);
+
+    if (isMatch) {
+      return new Date(
+        l.listedAt || l.updatedAt || l.createdAt || 0
+      ).getTime();
+    }
+  }
+
+  return null;
+}
 
 // Utility function to format display values for missing fields, handling undefined, null, empty strings, and objects
 function formatDisplayValue(val) {
@@ -75,8 +161,12 @@ function StatusBadge({ badge }) {
     </span>
   );
 }
+
 // SellerReviewPage component that displays the seller review dashboard with queue, inspector, and action controls
 export default function SellerReviewPage() {
+  const { accessToken } = useAuth();
+  const { activeWorkspace } = useWorkspace();
+
   const {
     queue,
     statusFilter,
@@ -100,12 +190,150 @@ export default function SellerReviewPage() {
     submitDecision,
   } = useSellerReview();
 
+  const workspaceId = activeWorkspace?._id || "ws_demo_active";
+
   const [searchQuery, setSearchQuery] = useState("");
   const [attributeFilter, setAttributeFilter] = useState("all"); // "all" | "attention"
   const [draftValues, setDraftValues] = useState({});
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [unsavedNotice, setUnsavedNotice] = useState(null);
+  const [remoteListedItems, setRemoteListedItems] = useState([]);
+  const [mappedProductIds, setMappedProductIds] = useState(null);
+
+  // Fetch already-listed items & AI-mapped product IDs so only active pipeline products are shown
+  useEffect(() => {
+    let active = true;
+    const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+    const headers = {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(workspaceId ? { "x-workspace-id": workspaceId } : {}),
+    };
+
+    Promise.all([
+      getWorkspaceListingsOverviewApi({ workspaceId }, accessToken).catch(
+        () => null
+      ),
+      fetch(`${apiBase}/api/v1/ai-mapping/products?page=1&limit=100`, {
+        headers,
+        credentials: "include",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([overviewRes, mappingRes]) => {
+      if (!active) return;
+
+      const rawOverview =
+        overviewRes?.listings ||
+        overviewRes?.data?.listings ||
+        (Array.isArray(overviewRes?.data) ? overviewRes.data : null) ||
+        (Array.isArray(overviewRes) ? overviewRes : []);
+
+      const listed = rawOverview.filter((l) =>
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      );
+      setRemoteListedItems(listed);
+
+      const rawMappedProducts =
+        mappingRes?.products ||
+        mappingRes?.data?.products ||
+        (Array.isArray(mappingRes?.data) ? mappingRes.data : null) ||
+        (Array.isArray(mappingRes) ? mappingRes : null);
+
+      if (Array.isArray(rawMappedProducts)) {
+        const readyIds = rawMappedProducts
+          .filter((p) =>
+            MAPPED_READY_STATUSES.has(
+              String(p.aiMapping?.status || "").toLowerCase()
+            )
+          )
+          .map((p) => String(p._id));
+        setMappedProductIds(readyIds);
+      } else {
+        setMappedProductIds(null);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, accessToken]);
+
+  const allListedItems = useMemo(
+    () => [...readLocalListedItems(workspaceId), ...remoteListedItems],
+    [workspaceId, remoteListedItems]
+  );
+
+  // Exclude already-live products & unmapped products so only current pipeline items appear
+  const activeQueue = useMemo(() => {
+    const mappedSet = Array.isArray(mappedProductIds)
+      ? new Set(mappedProductIds)
+      : null;
+
+    return (queue || [])
+      .filter((item) => {
+        const itemStatus = String(item.status || "").toUpperCase();
+        if (["LISTED", "PUBLISHED"].includes(itemStatus)) return false;
+
+        const itemProdId = String(
+          item.productId?._id || item.productId || ""
+        ).trim();
+
+        if (mappedSet !== null) {
+          if (!itemProdId || !mappedSet.has(itemProdId)) return false;
+        } else if (item.aiMapping?.status || item.productId?.aiMapping?.status) {
+          const mapStatus =
+            item.aiMapping?.status || item.productId?.aiMapping?.status;
+          if (!MAPPED_READY_STATUSES.has(String(mapStatus).toLowerCase())) {
+            return false;
+          }
+        }
+
+        const listedAt = getMatchedListedTimestamp(item, allListedItems);
+        if (listedAt !== null) {
+          const latestActivityAt = new Date(
+            item.productId?.importedAt ||
+              item.importedAt ||
+              item.transformedAt ||
+              item.updatedAt ||
+              0
+          ).getTime();
+          if (latestActivityAt > listedAt) return true;
+          return false;
+        }
+
+        return true;
+      })
+      .slice()
+      .sort((a, b) => {
+        const tA = new Date(
+          a.productId?.importedAt || a.importedAt || a.createdAt || 0
+        ).getTime();
+        const tB = new Date(
+          b.productId?.importedAt || b.importedAt || b.createdAt || 0
+        ).getTime();
+        return tB - tA;
+      });
+  }, [queue, mappedProductIds, allListedItems]);
+
+  // Ensure selectedListingId always points to an active pipeline listing
+  useEffect(() => {
+    if (activeQueue.length === 0) return;
+    const isSelectedValid = activeQueue.some(
+      (item) => String(item._id) === String(selectedListingId)
+    );
+    if (!isSelectedValid) {
+      setSelectedListingId(activeQueue[0]._id);
+    }
+  }, [activeQueue, selectedListingId, setSelectedListingId]);
+
+  const activeReviewDetails = useMemo(() => {
+    if (!reviewDetails || activeQueue.length === 0) return null;
+    const isDetailsInActive = activeQueue.some(
+      (item) => String(item._id) === String(reviewDetails.listingId)
+    );
+    return isDetailsInActive ? reviewDetails : null;
+  }, [reviewDetails, activeQueue]);
 
   // Load the initial queue when the component mounts
   useEffect(() => {
@@ -121,9 +349,9 @@ export default function SellerReviewPage() {
 
   // Sync draft form values whenever active listing reviewDetails updates
   useEffect(() => {
-    if (!reviewDetails?.fields) return;
+    if (!activeReviewDetails?.fields) return;
     const nextDrafts = {};
-    for (const f of reviewDetails.fields) {
+    for (const f of activeReviewDetails.fields) {
       if (f.controlType === "list_text") {
         nextDrafts[f.field] = Array.isArray(f.currentValue)
           ? f.currentValue.join("\n")
@@ -142,7 +370,7 @@ export default function SellerReviewPage() {
     }
     setDraftValues(nextDrafts);
     setUnsavedNotice(null);
-  }, [reviewDetails]);
+  }, [activeReviewDetails]);
 
   // Allow closing modals with Escape key
   useEffect(() => {
@@ -157,9 +385,9 @@ export default function SellerReviewPage() {
   }, [approvalSummary, rejectModalOpen, submittingDecision, setApprovalSummary]);
 
   const filteredQueue = useMemo(() => {
-    if (!searchQuery.trim()) return queue;
+    if (!searchQuery.trim()) return activeQueue;
     const q = searchQuery.trim().toLowerCase();
-    return queue.filter((item) => {
+    return activeQueue.filter((item) => {
       const title = (
         item.candidatePayload?.item_name ||
         item.productId?.title ||
@@ -169,19 +397,19 @@ export default function SellerReviewPage() {
       const pt = (item.productType || "").toLowerCase();
       return title.includes(q) || sku.includes(q) || pt.includes(q);
     });
-  }, [queue, searchQuery]);
+  }, [activeQueue, searchQuery]);
 
   const attentionCount = useMemo(() => {
-    return (reviewDetails?.fields || []).filter(
+    return (activeReviewDetails?.fields || []).filter(
       (f) =>
         f.statusBadge?.code === "NEEDS_INPUT" ||
         f.statusBadge?.code === "NEEDS_REVIEW"
     ).length;
-  }, [reviewDetails]);
+  }, [activeReviewDetails]);
 
   // Track any edited fields that haven't been saved yet
   const dirtyFields = useMemo(() => {
-    return (reviewDetails?.fields || []).filter((f) => {
+    return (activeReviewDetails?.fields || []).filter((f) => {
       const currentDraft = draftValues[f.field] ?? "";
       const normalizedCurrent =
         f.controlType === "list_text" && Array.isArray(f.currentValue)
@@ -191,10 +419,10 @@ export default function SellerReviewPage() {
           : String(f.currentValue);
       return currentDraft !== normalizedCurrent;
     });
-  }, [reviewDetails, draftValues]);
+  }, [activeReviewDetails, draftValues]);
 
   const visibleFields = useMemo(() => {
-    const fields = reviewDetails?.fields || [];
+    const fields = activeReviewDetails?.fields || [];
     if (attributeFilter === "attention") {
       return fields.filter(
         (f) =>
@@ -203,7 +431,7 @@ export default function SellerReviewPage() {
       );
     }
     return fields;
-  }, [reviewDetails, attributeFilter]);
+  }, [activeReviewDetails, attributeFilter]);
 
   const handleTabChange = (nextStatus) => {
     setStatusFilter(nextStatus);
@@ -238,11 +466,11 @@ export default function SellerReviewPage() {
   };
 
   const handleSaveSingleField = async (fieldObj) => {
-    if (!reviewDetails?.listingId) return;
+    if (!activeReviewDetails?.listingId) return;
     setUnsavedNotice(null);
     const typedValue = coerceFieldValue(fieldObj, draftValues[fieldObj.field]);
     await saveFieldEdit({
-      listingId: reviewDetails.listingId,
+      listingId: activeReviewDetails.listingId,
       field: fieldObj.field,
       newValue: typedValue,
       label: fieldObj.label,
@@ -250,7 +478,7 @@ export default function SellerReviewPage() {
   };
 
   const handleOpenApprovalModal = async () => {
-    if (!reviewDetails?.listingId) return;
+    if (!activeReviewDetails?.listingId) return;
     if (dirtyFields.length > 0) {
       const names = dirtyFields.map((f) => f.label).join(", ");
       setUnsavedNotice(
@@ -259,22 +487,22 @@ export default function SellerReviewPage() {
       return;
     }
     setUnsavedNotice(null);
-    await fetchApprovalSummary(reviewDetails.listingId);
+    await fetchApprovalSummary(activeReviewDetails.listingId);
   };
 
   const handleConfirmApprove = async () => {
-    if (!reviewDetails?.listingId) return;
+    if (!activeReviewDetails?.listingId) return;
     await submitDecision({
-      listingId: reviewDetails.listingId,
+      listingId: activeReviewDetails.listingId,
       decision: "APPROVED",
     });
   };
 
   const handleConfirmReject = async (e) => {
     e.preventDefault();
-    if (!reviewDetails?.listingId) return;
+    if (!activeReviewDetails?.listingId) return;
     await submitDecision({
-      listingId: reviewDetails.listingId,
+      listingId: activeReviewDetails.listingId,
       decision: "REJECTED",
       rejectionReason: rejectionReason.trim() || undefined,
     });
@@ -283,11 +511,12 @@ export default function SellerReviewPage() {
   };
 
   const canApproveCurrent =
-    reviewDetails?.canApprove === true &&
-    reviewDetails?.status === "READY_FOR_REVIEW";
+    activeReviewDetails?.canApprove === true &&
+    activeReviewDetails?.status === "READY_FOR_REVIEW";
 
   const isAlreadyDecided =
-    reviewDetails?.status === "APPROVED" || reviewDetails?.status === "REJECTED";
+    activeReviewDetails?.status === "APPROVED" ||
+    activeReviewDetails?.status === "REJECTED";
 
   return (
     <AppShell
@@ -302,10 +531,10 @@ export default function SellerReviewPage() {
               <p className="rev-eyebrow">
                 Module 8 · Non-Technical Seller Verification &amp; Sign-Off
               </p>
-              {reviewDetails?.productVersion && (
+              {activeReviewDetails?.productVersion && (
                 <span className="rev-version-pill">
                   <ShieldCheck size={12} />
-                  Version {reviewDetails.productVersion}
+                  Version {activeReviewDetails.productVersion}
                 </span>
               )}
             </div>
@@ -378,7 +607,7 @@ export default function SellerReviewPage() {
               </div>
             </div>
 
-            {loadingQueue && queue.length === 0 ? (
+            {loadingQueue && activeQueue.length === 0 ? (
               <div className="rev-skel-stack">
                 {[0, 1, 2, 3].map((i) => (
                   <Skeleton key={i} height={68} />
@@ -469,13 +698,13 @@ export default function SellerReviewPage() {
               loadingDetails ? "is-refreshing" : ""
             }`}
           >
-            {loadingDetails && !reviewDetails ? (
+            {loadingDetails && !activeReviewDetails ? (
               <div className="rev-skel-stack">
                 <Skeleton height={90} />
                 <Skeleton height={160} />
                 <Skeleton height={220} />
               </div>
-            ) : !reviewDetails ? (
+            ) : !activeReviewDetails ? (
               <div className="rev-empty">
                 <p>Select a listing from the queue to begin seller review.</p>
               </div>
@@ -483,10 +712,10 @@ export default function SellerReviewPage() {
               <>
                 {/* FR-REV-001: Product Header with Image, Title, SKU & Decision Status */}
                 <div className="rev-product-banner">
-                  {reviewDetails.header?.imageUrl ? (
+                  {activeReviewDetails.header?.imageUrl ? (
                     <img
-                      src={reviewDetails.header.imageUrl}
-                      alt={reviewDetails.header.title}
+                      src={activeReviewDetails.header.imageUrl}
+                      alt={activeReviewDetails.header.title}
                       className="rev-hero-img"
                     />
                   ) : (
@@ -497,23 +726,23 @@ export default function SellerReviewPage() {
 
                   <div className="rev-hero-info">
                     <div className="rev-hero-top">
-                      <h3>{reviewDetails.header?.title}</h3>
+                      <h3>{activeReviewDetails.header?.title}</h3>
                       <span
                         className={`rev-gate-badge ${
-                          reviewDetails.status === "APPROVED"
+                          activeReviewDetails.status === "APPROVED"
                             ? "is-approved"
-                            : reviewDetails.status === "REJECTED"
+                            : activeReviewDetails.status === "REJECTED"
                             ? "is-rejected"
                             : canApproveCurrent
                             ? "is-unlocked"
                             : "is-locked"
                         }`}
                       >
-                        {reviewDetails.status === "APPROVED" ? (
+                        {activeReviewDetails.status === "APPROVED" ? (
                           <>
                             <CheckCircle2 size={12} /> Approved &amp; Released
                           </>
-                        ) : reviewDetails.status === "REJECTED" ? (
+                        ) : activeReviewDetails.status === "REJECTED" ? (
                           <>
                             <ThumbsDown size={12} /> Rejected
                           </>
@@ -531,18 +760,20 @@ export default function SellerReviewPage() {
 
                     <div className="rev-hero-meta">
                       <span>
-                        SKU: <code>{reviewDetails.sku}</code>
+                        SKU: <code>{activeReviewDetails.sku}</code>
                       </span>
                       <span>
-                        Category: <code>{reviewDetails.productType}</code>
+                        Category: <code>{activeReviewDetails.productType}</code>
                       </span>
                       <span>
-                        Marketplace: <code>{reviewDetails.marketplaceId}</code>
+                        Marketplace:{" "}
+                        <code>{activeReviewDetails.marketplaceId}</code>
                       </span>
                       <span>
                         Edits Applied:{" "}
                         <strong>
-                          {reviewDetails.reviewAudit?.totalSellerEdits || 0}
+                          {activeReviewDetails.reviewAudit?.totalSellerEdits ||
+                            0}
                         </strong>
                       </span>
                     </div>
@@ -585,7 +816,7 @@ export default function SellerReviewPage() {
                         }`}
                         onClick={() => setAttributeFilter("all")}
                       >
-                        All ({(reviewDetails.fields || []).length})
+                        All ({(activeReviewDetails.fields || []).length})
                       </button>
                       <button
                         type="button"
@@ -777,24 +1008,28 @@ export default function SellerReviewPage() {
                 </div>
 
                 {/* FR-REV-007: Audit Metadata if Already Approved/Rejected */}
-                {isAlreadyDecided && reviewDetails.reviewAudit?.reviewedAt && (
-                  <div className="rev-audit-box">
-                    <History size={15} />
-                    <span>
-                      Decision:{" "}
-                      <strong>{reviewDetails.reviewAudit.decision}</strong> ·
-                      Version <code>{reviewDetails.productVersion}</code> ·
-                      Recorded at{" "}
-                      <Clock
-                        size={12}
-                        style={{ display: "inline", verticalAlign: "-2px" }}
-                      />{" "}
-                      {new Date(
-                        reviewDetails.reviewAudit.reviewedAt
-                      ).toLocaleString()}
-                    </span>
-                  </div>
-                )}
+                {isAlreadyDecided &&
+                  activeReviewDetails.reviewAudit?.reviewedAt && (
+                    <div className="rev-audit-box">
+                      <History size={15} />
+                      <span>
+                        Decision:{" "}
+                        <strong>
+                          {activeReviewDetails.reviewAudit.decision}
+                        </strong>{" "}
+                        · Version{" "}
+                        <code>{activeReviewDetails.productVersion}</code> ·
+                        Recorded at{" "}
+                        <Clock
+                          size={12}
+                          style={{ display: "inline", verticalAlign: "-2px" }}
+                        />{" "}
+                        {new Date(
+                          activeReviewDetails.reviewAudit.reviewedAt
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
 
                 {/* Sticky Bottom Explicit Seller Decision Bar */}
                 <div className="rev-decision-bar">
@@ -802,13 +1037,14 @@ export default function SellerReviewPage() {
                     type="button"
                     className="rev-btn-reject"
                     disabled={
-                      submittingDecision || reviewDetails.status === "REJECTED"
+                      submittingDecision ||
+                      activeReviewDetails.status === "REJECTED"
                     }
                     onClick={() => setRejectModalOpen(true)}
                   >
                     <ThumbsDown size={15} />
                     <span>
-                      {reviewDetails.status === "REJECTED"
+                      {activeReviewDetails.status === "REJECTED"
                         ? "Listing Rejected"
                         : "Reject Listing"}
                     </span>
@@ -835,7 +1071,7 @@ export default function SellerReviewPage() {
                       <ThumbsUp size={15} />
                     )}
                     <span>
-                      {reviewDetails.status === "APPROVED"
+                      {activeReviewDetails.status === "APPROVED"
                         ? "Approved for Submission"
                         : "Review Summary & Approve"}
                     </span>

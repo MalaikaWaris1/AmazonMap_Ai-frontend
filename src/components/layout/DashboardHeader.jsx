@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -26,11 +27,12 @@ import "./DashboardHeader.css";
 
 // Notification keys for managing user preferences and notification state
 const READ_NOTIFS_KEY = "amazonmap_read_notifications";
+const DISMISSED_NOTIFS_KEY = "amazonmap_dismissed_notifications";
 const CHIMED_NOTIFS_KEY = "amazonmap_chimed_notifications";
 const SOUND_PREF_KEY = "amazonmap_notif_sound_enabled";
 
 let sharedAudioCtx = null;
-// Utility function to get or create a shared AudioContext for playing notification sounds
+
 function getAudioContext() {
   if (typeof window === "undefined") return null;
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -41,7 +43,6 @@ function getAudioContext() {
   return sharedAudioCtx;
 }
 
-// Utility functions to manage session-based notification chime state
 function getSessionChimedSet() {
   try {
     const raw = JSON.parse(sessionStorage.getItem(CHIMED_NOTIFS_KEY) || "[]");
@@ -62,7 +63,6 @@ function saveSessionChimedSet(setObj) {
   }
 }
 
-// Distinct audio tones: urgent alert for errors, neutral ping for pending steps, uplifting chime for live listings
 async function playMerchantChime(tone = "info") {
   try {
     const ctx = getAudioContext();
@@ -77,12 +77,12 @@ async function playMerchantChime(tone = "info") {
 
     const notes =
       tone === "error"
-        ? [880.0, 659.25, 523.25] // A5 -> E5 -> C5 (crisp error alert)
+        ? [880.0, 659.25, 523.25]
         : tone === "warning"
-        ? [783.99, 587.33] // G5 -> D5 (validation warning)
+        ? [783.99, 587.33]
         : tone === "success"
-        ? [523.25, 783.99] // C5 -> G5 (pleasant live milestone)
-        : [587.33, 880.0]; // D5 -> A5 (review/submit prompt)
+        ? [523.25, 783.99]
+        : [587.33, 880.0];
 
     notes.forEach((freq, idx) => {
       const start = now + idx * 0.13;
@@ -134,7 +134,16 @@ function formatTimeAgo(isoString) {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-// Only errors, warnings, and pending merchant approvals count toward the unread action badge
+function getItemTimestamp(item) {
+  const raw =
+    item?.latestValidationId?.validatedAt ||
+    item?.updatedAt ||
+    item?.createdAt ||
+    0;
+  const ts = new Date(raw).getTime();
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
 function isActionableNotification(notif) {
   return notif.tone !== "success";
 }
@@ -142,7 +151,7 @@ function isActionableNotification(notif) {
 function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
   const items = [];
 
-  // 1. Amazon SP-API Connection / Reauthorization Error (FR-AMZ-009)
+  // 1. Amazon SP-API Connection / Reauthorization Error (Highest Priority)
   if (
     amazonStatus?.reauthorizationRequired ||
     amazonStatus?.status === "REAUTHORIZATION_REQUIRED"
@@ -160,15 +169,20 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     });
   }
 
-  // Deduplicate merged listings by _id or sku
+  // Deduplicate merged listings & sort NEWEST FIRST so latest errors & timestamps are always on top
   const uniqueMap = new Map();
   for (const l of listings) {
     const key = String(l._id || l.listingId || l.sku);
-    uniqueMap.set(key, l);
+    const existing = uniqueMap.get(key);
+    if (!existing || getItemTimestamp(l) >= getItemTimestamp(existing)) {
+      uniqueMap.set(key, l);
+    }
   }
-  const uniqueListings = Array.from(uniqueMap.values());
+  const uniqueListings = Array.from(uniqueMap.values()).sort(
+    (a, b) => getItemTimestamp(b) - getItemTimestamp(a)
+  );
 
-  // 2. Real Amazon Catalog / Submission Errors (ACTION_REQUIRED)
+  // 2. Amazon Catalog / Submission Errors (Newest error first)
   for (const item of uniqueListings.filter(
     (l) => l.status === "ACTION_REQUIRED"
   )) {
@@ -190,7 +204,7 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     });
   }
 
-  // 3. Real Validation Gate Blocking Errors (VALIDATION_FAILED)
+  // 3. Validation Gate Blocking Errors (Newest validation failure first)
   for (const item of uniqueListings.filter(
     (l) => l.status === "VALIDATION_FAILED"
   )) {
@@ -204,7 +218,9 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     const errCount = valReport?.blockingErrorCount || 1;
 
     items.push({
-      id: `notif_val_${item._id || item.sku}_${errCount}`,
+      id: `notif_val_${item._id || item.sku}_${errCount}_${
+        valReport?.validatedAt || item.updatedAt || ""
+      }`,
       tone: "warning",
       code: firstErr?.field
         ? `Field: ${firstErr.field}`
@@ -218,16 +234,20 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     });
   }
 
-  // 4. Ready for Seller Review & Explicit Sign-Off (READY_FOR_REVIEW)
+  // 4. Ready for Seller Review (readyItems[0] is now guaranteed to be the latest item)
   const readyItems = uniqueListings.filter(
     (l) => l.status === "READY_FOR_REVIEW"
   );
   if (readyItems.length > 0) {
     items.push({
-      id: `notif_rev_${workspaceId}_${readyItems.length}`,
+      id: `notif_rev_${workspaceId}_${readyItems.length}_${
+        readyItems[0]?.updatedAt || ""
+      }`,
       tone: "info",
       code: "STEP 9",
-      title: `${readyItems.length} Listing${readyItems.length > 1 ? "s" : ""} Ready for Sign-Off`,
+      title: `${readyItems.length} Listing${
+        readyItems.length > 1 ? "s" : ""
+      } Ready for Sign-Off`,
       message:
         "All validation rules passed. Verify details and approve for Amazon.",
       time: formatTimeAgo(readyItems[0]?.updatedAt),
@@ -235,31 +255,37 @@ function mapListingsToNotifications(workspaceId, listings, amazonStatus) {
     });
   }
 
-  // 5. Approved & Queued for Amazon Submission (APPROVED)
+  // 5. Approved & Queued for Amazon Submission (approvedItems[0] is the latest item)
   const approvedItems = uniqueListings.filter((l) => l.status === "APPROVED");
   if (approvedItems.length > 0) {
     items.push({
-      id: `notif_app_${workspaceId}_${approvedItems.length}`,
+      id: `notif_app_${workspaceId}_${approvedItems.length}_${
+        approvedItems[0]?.updatedAt || ""
+      }`,
       tone: "info",
       code: "STEP 10",
-      title: `${approvedItems.length} Approved Listing${approvedItems.length > 1 ? "s" : ""} Ready to Submit`,
+      title: `${approvedItems.length} Approved Listing${
+        approvedItems.length > 1 ? "s" : ""
+      } Ready to Submit`,
       message: "Seller sign-off recorded. Submit to Amazon SP-API.",
       time: formatTimeAgo(approvedItems[0]?.updatedAt),
       route: "/dashboard/publish",
     });
   }
 
-  // 6. Confirmed Live on Amazon (LISTED — informational milestone log, does not inflate action badge)
+  // 6. Confirmed Live on Amazon (3 most recently listed items)
   for (const item of uniqueListings
     .filter((l) => l.status === "LISTED")
     .slice(0, 3)) {
     const title = item.candidatePayload?.item_name || item.sku;
     items.push({
-      id: `notif_listed_${item._id || item.sku}`,
+      id: `notif_listed_${item._id || item.sku}_${item.updatedAt || ""}`,
       tone: "success",
       code: "LISTED",
       title: `Live on Amazon: ${title}`,
-      message: `SKU ${item.sku} is confirmed active in marketplace ${item.marketplaceId || "US"}.`,
+      message: `SKU ${item.sku} is confirmed active in marketplace ${
+        item.marketplaceId || "US"
+      }.`,
       time: formatTimeAgo(item.updatedAt),
       route: "/dashboard/publish",
     });
@@ -290,6 +316,14 @@ export default function DashboardHeader({ title, breadcrumb }) {
   const [readIds, setReadIds] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(READ_NOTIFS_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  });
+
+  const [dismissedIds, setDismissedIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(DISMISSED_NOTIFS_KEY) || "[]");
     } catch {
       return [];
     }
@@ -346,7 +380,6 @@ export default function DashboardHeader({ title, breadcrumb }) {
     };
   }, [soundEnabled]);
 
-  // Fetch real errors & pipeline statuses from backend (or localStorage in mock mode)
   const refreshNotifications = useCallback(async () => {
     if (!workspaceId) return;
     setLoadingNotifs(true);
@@ -381,10 +414,13 @@ export default function DashboardHeader({ title, breadcrumb }) {
 
       setNotifications(mapped);
 
-      // Ring & chime once for any newly arrived item in this session
+      // Ring & chime once for any newly arrived non-dismissed item in this session
       const chimedSet = getSessionChimedSet();
       const unchimedNew = mapped.filter(
-        (n) => !readIds.includes(n.id) && !chimedSet.has(n.id)
+        (n) =>
+          !dismissedIds.includes(n.id) &&
+          !readIds.includes(n.id) &&
+          !chimedSet.has(n.id)
       );
 
       if (unchimedNew.length > 0) {
@@ -418,7 +454,7 @@ export default function DashboardHeader({ title, breadcrumb }) {
       ]);
 
       const chimedSet = getSessionChimedSet();
-      if (!chimedSet.has(errId)) {
+      if (!dismissedIds.includes(errId) && !chimedSet.has(errId)) {
         chimedSet.add(errId);
         saveSessionChimedSet(chimedSet);
         triggerBellAlert("error");
@@ -426,7 +462,7 @@ export default function DashboardHeader({ title, breadcrumb }) {
     } finally {
       setLoadingNotifs(false);
     }
-  }, [workspaceId, accessToken, readIds, triggerBellAlert]);
+  }, [workspaceId, accessToken, readIds, dismissedIds, triggerBellAlert]);
 
   // Initial fetch + fast background polling (8s) + instant reaction after user actions
   useEffect(() => {
@@ -437,7 +473,10 @@ export default function DashboardHeader({ title, breadcrumb }) {
     let actionTimerA = null;
     let actionTimerB = null;
     const handleActionClick = (e) => {
-      if (e.target.closest("button")) {
+      if (
+        e.target.closest("button") &&
+        !e.target.closest(".topbar-notif-wrap")
+      ) {
         clearTimeout(actionTimerA);
         clearTimeout(actionTimerB);
         actionTimerA = setTimeout(refreshNotifications, 650);
@@ -475,24 +514,29 @@ export default function DashboardHeader({ title, breadcrumb }) {
     };
   }, []);
 
-  // Total unread count reflects only actionable items (errors, warnings, pending review/submit)
+  // Filter out cleared/dismissed notifications
+  const visibleNotifications = useMemo(
+    () => notifications.filter((n) => !dismissedIds.includes(n.id)),
+    [notifications, dismissedIds]
+  );
+
   const unreadCount = useMemo(
     () =>
-      notifications.filter(
+      visibleNotifications.filter(
         (n) => isActionableNotification(n) && !readIds.includes(n.id)
       ).length,
-    [notifications, readIds]
+    [visibleNotifications, readIds]
   );
 
   const hasUrgentUnread = useMemo(
     () =>
-      notifications.some(
+      visibleNotifications.some(
         (n) =>
           isActionableNotification(n) &&
           !readIds.includes(n.id) &&
           (n.tone === "error" || n.tone === "warning")
       ),
-    [notifications, readIds]
+    [visibleNotifications, readIds]
   );
 
   // Close popover on outside click or Escape key
@@ -532,20 +576,38 @@ export default function DashboardHeader({ title, breadcrumb }) {
   };
 
   const persistReadIds = (nextIds) => {
-    setReadIds(nextIds);
+    const trimmed = nextIds.slice(-200);
+    setReadIds(trimmed);
     try {
-      localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(nextIds));
+      localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(trimmed));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const persistDismissedIds = (nextIds) => {
+    const trimmed = nextIds.slice(-200);
+    setDismissedIds(trimmed);
+    try {
+      localStorage.setItem(DISMISSED_NOTIFS_KEY, JSON.stringify(trimmed));
     } catch {
       // Ignore
     }
   };
 
   const handleMarkAllRead = () => {
-    const actionableIds = notifications
+    const actionableIds = visibleNotifications
       .filter(isActionableNotification)
       .map((n) => n.id);
     const merged = Array.from(new Set([...readIds, ...actionableIds]));
     persistReadIds(merged);
+    setIsRinging(false);
+  };
+
+  const handleClearAll = () => {
+    const allCurrentIds = visibleNotifications.map((n) => n.id);
+    persistDismissedIds(Array.from(new Set([...dismissedIds, ...allCurrentIds])));
+    persistReadIds(Array.from(new Set([...readIds, ...allCurrentIds])));
     setIsRinging(false);
   };
 
@@ -685,21 +747,34 @@ export default function DashboardHeader({ title, breadcrumb }) {
                       type="button"
                       className="topbar-mark-read"
                       onClick={handleMarkAllRead}
+                      title="Mark all as read"
                     >
                       <CheckCheck size={13} />
-                      <span>Mark all read</span>
+                      <span>Mark read</span>
+                    </button>
+                  )}
+
+                  {visibleNotifications.length > 0 && (
+                    <button
+                      type="button"
+                      className="topbar-mark-read"
+                      onClick={handleClearAll}
+                      title="Remove all notifications"
+                    >
+                      <Trash2 size={13} />
+                      <span>Clear all</span>
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="topbar-notif-list">
-                {loadingNotifs && notifications.length === 0 ? (
+                {loadingNotifs && visibleNotifications.length === 0 ? (
                   <div className="topbar-notif-empty">
                     <Loader2 size={20} className="topbar-spin" />
                     <p>Checking live pipeline alerts...</p>
                   </div>
-                ) : notifications.length === 0 ? (
+                ) : visibleNotifications.length === 0 ? (
                   <div className="topbar-notif-empty">
                     <Sparkles size={20} className="topbar-empty-sparkle" />
                     <p>All caught up</p>
@@ -709,7 +784,7 @@ export default function DashboardHeader({ title, breadcrumb }) {
                     </span>
                   </div>
                 ) : (
-                  notifications.map((n) => {
+                  visibleNotifications.map((n) => {
                     const isUnread =
                       isActionableNotification(n) && !readIds.includes(n.id);
                     return (

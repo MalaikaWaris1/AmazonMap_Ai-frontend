@@ -28,6 +28,9 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { getWorkspaceListingsOverviewApi } from "../api/amazonListingService.js";
 import { detectMissingFields } from "../api/ruleTransformService.js";
 import { useRuleTransform } from "../context/RuleTransformContext.jsx";
 import "./RuleTransformationPage.css";
@@ -56,6 +59,84 @@ const SAMPLE_TEST_PAYLOAD = JSON.stringify(
   null,
   2
 );
+
+const MAPPED_READY_STATUSES = new Set(["mapped", "approved", "needs_review"]);
+
+function readLocalListedItems(workspaceId) {
+  const items = [];
+  try {
+    const all = JSON.parse(
+      localStorage.getItem("amazonmap_amazon_listings") || "{}"
+    );
+    const list =
+      workspaceId && Array.isArray(all[workspaceId])
+        ? all[workspaceId]
+        : Object.values(all).flat();
+
+    list.forEach((l) => {
+      if (
+        l &&
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      ) {
+        items.push(l);
+      }
+    });
+  } catch {
+    // Ignore storage read errors
+  }
+  return items;
+}
+
+function getMatchedListedTimestamp(item, listedItems) {
+  const itemListingId = String(item.listingId || item._id || "").trim();
+  const prodId = String(item.productId?._id || item.productId || "").trim();
+  const shopifyId = String(
+    item.shopifyProductId || item.originalData?.shopifyProductId || ""
+  ).trim();
+  const itemSkus = [
+    item.sku,
+    item.cleanedData?.sku,
+    item.originalData?.sku,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).trim().toUpperCase())
+    .filter((s) => s !== "N/A");
+
+  const itemTitle = String(
+    item.candidatePayload?.item_name ||
+      item.cleanedData?.title ||
+      item.originalData?.title ||
+      item.title ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+
+  for (const l of listedItems) {
+    const lId = String(l._id || l.listingId || "").trim();
+    const lProdId = String(l.productId?._id || l.productId || "").trim();
+    const lShopifyId = String(l.shopifyProductId || "").trim();
+    const lSku = String(l.sku || "").trim().toUpperCase();
+    const lTitle = String(l.candidatePayload?.item_name || l.title || "")
+      .trim()
+      .toLowerCase();
+
+    const isMatch =
+      (itemListingId && lId && itemListingId === lId) ||
+      (prodId && lProdId && prodId === lProdId) ||
+      (shopifyId && lShopifyId && shopifyId === lShopifyId) ||
+      (lSku && lSku !== "N/A" && itemSkus.includes(lSku)) ||
+      (itemTitle && lTitle && itemTitle === lTitle);
+
+    if (isMatch) {
+      return new Date(
+        l.listedAt || l.updatedAt || l.createdAt || 0
+      ).getTime();
+    }
+  }
+
+  return null;
+}
 
 // Utility function to format display values for missing fields, handling undefined, null, empty strings, and objects
 function formatDisplayValue(val) {
@@ -187,10 +268,13 @@ export default function RuleTransformationPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const wizardRef = useRef(null);
-  const autoFocusedInitialRef = useRef(false);
+  const autoRanTransformRef = useRef(false);
   const appliedValidationFocusRef = useRef(false);
   const pendingValidationScrollRef = useRef(false);
   const scrollAnimRef = useRef(null);
+
+  const { accessToken } = useAuth();
+  const { activeWorkspace } = useWorkspace();
 
   const {
     rulesets,
@@ -213,6 +297,146 @@ export default function RuleTransformationPage() {
     saveMerchantCompletion,
     testSinglePayload,
   } = useRuleTransform();
+
+  const workspaceId = activeWorkspace?._id || "ws_demo_active";
+  const [remoteListedItems, setRemoteListedItems] = useState([]);
+  const [mappedProductIds, setMappedProductIds] = useState(null);
+  const [pipelineStateReady, setPipelineStateReady] = useState(false);
+
+  // Check which products completed Step 6 (AI Mapping) & which are already live
+  useEffect(() => {
+    let active = true;
+    const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+    const headers = {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(workspaceId ? { "x-workspace-id": workspaceId } : {}),
+    };
+
+    Promise.all([
+      getWorkspaceListingsOverviewApi({ workspaceId }, accessToken).catch(
+        () => null
+      ),
+      fetch(`${apiBase}/api/v1/ai-mapping/products?page=1&limit=100`, {
+        headers,
+        credentials: "include",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([overviewRes, mappingRes]) => {
+      if (!active) return;
+
+      const rawOverview =
+        overviewRes?.listings ||
+        overviewRes?.data?.listings ||
+        (Array.isArray(overviewRes?.data) ? overviewRes.data : null) ||
+        (Array.isArray(overviewRes) ? overviewRes : []);
+
+      const listed = rawOverview.filter((l) =>
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      );
+      setRemoteListedItems(listed);
+
+      const rawMappedProducts =
+        mappingRes?.products ||
+        mappingRes?.data?.products ||
+        (Array.isArray(mappingRes?.data) ? mappingRes.data : null) ||
+        (Array.isArray(mappingRes) ? mappingRes : null);
+
+      if (Array.isArray(rawMappedProducts)) {
+        const readyIds = rawMappedProducts
+          .filter((p) =>
+            MAPPED_READY_STATUSES.has(
+              String(p.aiMapping?.status || "").toLowerCase()
+            )
+          )
+          .map((p) => String(p._id));
+        setMappedProductIds(readyIds);
+      } else {
+        setMappedProductIds(null);
+      }
+
+      setPipelineStateReady(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, accessToken, listings.length]);
+
+  const allListedItems = useMemo(
+    () => [...readLocalListedItems(workspaceId), ...remoteListedItems],
+    [workspaceId, remoteListedItems]
+  );
+
+  // Keep ONLY products where Step 6 (AI Mapping) was performed & exclude already-live products
+  const activeListings = useMemo(() => {
+    const searchParams = new URLSearchParams(location.search);
+    const requestedId =
+      location.state?.focusProductId ||
+      location.state?.focusListingId ||
+      searchParams.get("productId") ||
+      searchParams.get("listingId");
+
+    const mappedSet = Array.isArray(mappedProductIds)
+      ? new Set(mappedProductIds)
+      : null;
+
+    return listings
+      .filter((item) => {
+        const itemProdId = String(
+          item.productId?._id || item.productId || ""
+        ).trim();
+
+        if (
+          requestedId &&
+          (itemProdId === String(requestedId) ||
+            String(item.listingId) === String(requestedId) ||
+            String(item._id) === String(requestedId))
+        ) {
+          return true;
+        }
+
+        const itemStatus = String(item.status || "").toUpperCase();
+        if (["LISTED", "PUBLISHED"].includes(itemStatus)) return false;
+
+        // Only include products on which the previous step (AI Mapping) was performed
+        if (mappedSet !== null) {
+          if (!itemProdId || !mappedSet.has(itemProdId)) return false;
+        } else if (item.aiMapping?.status) {
+          if (
+            !MAPPED_READY_STATUSES.has(
+              String(item.aiMapping.status).toLowerCase()
+            )
+          ) {
+            return false;
+          }
+        }
+
+        const listedAt = getMatchedListedTimestamp(item, allListedItems);
+        if (listedAt !== null) {
+          if (itemStatus === "IMPORTED") return true;
+          const reimportedAt = item.importedAt
+            ? new Date(item.importedAt).getTime()
+            : 0;
+          if (reimportedAt > listedAt) return true;
+          return false;
+        }
+
+        return true;
+      })
+      .slice()
+      .sort((a, b) => {
+        const tA = new Date(a.importedAt || a.createdAt || 0).getTime();
+        const tB = new Date(b.importedAt || b.createdAt || 0).getTime();
+        return tB - tA;
+      });
+  }, [
+    listings,
+    mappedProductIds,
+    allListedItems,
+    location.search,
+    location.state,
+  ]);
 
   // Remembers if merchant jumped here from Step 8 (Validation Gate)
   const cameFromValidation = useMemo(() => {
@@ -247,24 +471,32 @@ export default function RuleTransformationPage() {
   const [testingNow, setTestingNow] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      await loadRuleSets();
-      if (!active) return;
-      if (listings.length === 0) {
-        await runWorkspaceTransformation();
-      }
-    })();
-
-    return () => {
-      active = false;
-    };
+    loadRuleSets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Automatically focus requested product from Validation Gate OR first product needing answers
+  // Run rule transformation ONLY for newly mapped products if not yet loaded
   useEffect(() => {
-    if (autoFocusedInitialRef.current || listings.length === 0) return;
+    if (!pipelineStateReady || runningTransform) return;
+    if (activeListings.length === 0 && !autoRanTransformRef.current) {
+      autoRanTransformRef.current = true;
+      if (Array.isArray(mappedProductIds) && mappedProductIds.length > 0) {
+        runWorkspaceTransformation({ productIds: mappedProductIds });
+      } else if (mappedProductIds === null) {
+        runWorkspaceTransformation();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    pipelineStateReady,
+    activeListings.length,
+    mappedProductIds,
+    runningTransform,
+  ]);
+
+  // Automatically focus requested product from Validation Gate OR active product needing answers
+  useEffect(() => {
+    if (activeListings.length === 0) return;
 
     const searchParams = new URLSearchParams(location.search);
     const requestedId =
@@ -275,8 +507,8 @@ export default function RuleTransformationPage() {
     const requestedField =
       location.state?.focusField || searchParams.get("field");
 
-    if (requestedId) {
-      const matched = listings.find(
+    if (requestedId && !appliedValidationFocusRef.current) {
+      const matched = activeListings.find(
         (item) =>
           String(item.productId) === String(requestedId) ||
           String(item.listingId) === String(requestedId) ||
@@ -292,20 +524,29 @@ export default function RuleTransformationPage() {
           });
         }
         pendingValidationScrollRef.current = true;
-        autoFocusedInitialRef.current = true;
         return;
       }
     }
 
-    const firstNeedingInput = listings.find((item) =>
-      getUnfilledMissingFields(item).some((m) => m.required)
+    const isSelectedValid = activeListings.some(
+      (item) => String(item.productId) === String(selectedProductId)
     );
 
-    if (firstNeedingInput) {
-      setSelectedProductId(firstNeedingInput.productId);
+    if (!isSelectedValid) {
+      const firstNeedingInput = activeListings.find((item) =>
+        getUnfilledMissingFields(item).some((m) => m.required)
+      );
+      setSelectedProductId(
+        (firstNeedingInput || activeListings[0]).productId
+      );
     }
-    autoFocusedInitialRef.current = true;
-  }, [listings, location.search, location.state, setSelectedProductId]);
+  }, [
+    activeListings,
+    selectedProductId,
+    location.search,
+    location.state,
+    setSelectedProductId,
+  ]);
 
   // Cancel programmatic scroll if user takes manual control via mouse wheel or touch
   useEffect(() => {
@@ -367,15 +608,15 @@ export default function RuleTransformationPage() {
       window.removeEventListener("resize", updateScrollPosition);
       if (observer) observer.disconnect();
     };
-  }, [listings.length, selectedProductId, loadingDiff]);
+  }, [activeListings.length, selectedProductId, loadingDiff]);
 
   const activeListing = useMemo(() => {
     return (
-      listings.find(
+      activeListings.find(
         (l) => String(l.productId) === String(selectedProductId)
       ) || null
     );
-  }, [listings, selectedProductId]);
+  }, [activeListings, selectedProductId]);
 
   const activeForcedField =
     activeListing &&
@@ -437,7 +678,7 @@ export default function RuleTransformationPage() {
   }, [activeListing, activeForcedField]);
 
   const filteredListings = useMemo(() => {
-    return listings.filter((item) => {
+    return activeListings.filter((item) => {
       const changeCount = item.changesApplied ?? item.changes?.length ?? 0;
       const warnCount = item.warnings?.length ?? 0;
       const itemForcedField =
@@ -472,36 +713,36 @@ export default function RuleTransformationPage() {
       }
       return true;
     });
-  }, [listings, filterTab, searchQuery, repairTarget]);
+  }, [activeListings, filterTab, searchQuery, repairTarget]);
 
   const totalChanges = useMemo(
     () =>
-      listings.reduce(
+      activeListings.reduce(
         (sum, item) =>
           sum + (item.changesApplied ?? item.changes?.length ?? 0),
         0
       ),
-    [listings]
+    [activeListings]
   );
 
   const productsNeedingInput = useMemo(
     () =>
-      listings.filter((item) =>
+      activeListings.filter((item) =>
         getUnfilledMissingFields(item).some((m) => m.required)
       ),
-    [listings]
+    [activeListings]
   );
 
   const totalNeedsInput = productsNeedingInput.length;
   const completedProductsCount = Math.max(
     0,
-    listings.length - totalNeedsInput
+    activeListings.length - totalNeedsInput
   );
 
   const totalWarnings = useMemo(
     () =>
-      listings.reduce((sum, item) => sum + (item.warnings?.length ?? 0), 0),
-    [listings]
+      activeListings.reduce((sum, item) => sum + (item.warnings?.length ?? 0), 0),
+    [activeListings]
   );
 
   const isCurrentQuestionAnswered = (qMeta, draftsObj = questionDrafts) => {
@@ -516,9 +757,9 @@ export default function RuleTransformationPage() {
     return String(rawVal || "").trim() !== "";
   };
 
-  // Total overall remaining required questions across ALL products
+  // Total overall remaining required questions across ALL active products
   const totalRemainingQuestions = useMemo(() => {
-    return listings.reduce((total, item) => {
+    return activeListings.reduce((total, item) => {
       const reqFields = getUnfilledMissingFields(item).filter(
         (m) => m.required
       );
@@ -533,7 +774,7 @@ export default function RuleTransformationPage() {
       return total + reqFields.length;
     }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listings, selectedProductId, questionDrafts]);
+  }, [activeListings, selectedProductId, questionDrafts]);
 
   const diffChanges = selectedDiff?.changes || [];
   const diffWarnings = selectedDiff?.warnings || activeListing?.warnings || [];
@@ -567,13 +808,14 @@ export default function RuleTransformationPage() {
     safeQuestionIdx === wizardQuestions.length - 1;
 
   const findNextIncompleteProduct = (excludeProductId) => {
-    if (listings.length <= 1) return null;
-    const startIdx = listings.findIndex(
+    if (activeListings.length <= 1) return null;
+    const startIdx = activeListings.findIndex(
       (l) => String(l.productId) === String(excludeProductId)
     );
 
-    for (let offset = 1; offset <= listings.length; offset += 1) {
-      const candidate = listings[(startIdx + offset) % listings.length];
+    for (let offset = 1; offset <= activeListings.length; offset += 1) {
+      const candidate =
+        activeListings[(startIdx + offset) % activeListings.length];
       if (String(candidate.productId) === String(excludeProductId)) continue;
       if (getUnfilledMissingFields(candidate).some((m) => m.required)) {
         return candidate;
@@ -846,6 +1088,13 @@ export default function RuleTransformationPage() {
     return `/dashboard/validate?${params.toString()}`;
   }, [activeListing, cameFromValidation]);
 
+  const targetTransformIds =
+    activeListings.length > 0
+      ? activeListings.map((l) => l.productId)
+      : Array.isArray(mappedProductIds) && mappedProductIds.length > 0
+      ? mappedProductIds
+      : null;
+
   return (
     <AppShell
       title="Rule-Based Transformation"
@@ -912,7 +1161,13 @@ export default function RuleTransformationPage() {
             <button
               type="button"
               className="rt-btn-primary"
-              onClick={() => runWorkspaceTransformation()}
+              onClick={() =>
+                runWorkspaceTransformation(
+                  targetTransformIds
+                    ? { productIds: targetTransformIds }
+                    : undefined
+                )
+              }
               disabled={runningTransform}
             >
               {runningTransform ? (
@@ -932,7 +1187,7 @@ export default function RuleTransformationPage() {
         {/* =================================================================
             ATTENTION-GRABBING LIVE MERCHANT GUIDE BANNER
            ================================================================= */}
-        {listings.length > 0 && (
+        {activeListings.length > 0 && (
           <div
             className={`rt-guide-spotlight ${
               totalNeedsInput > 0 ? "is-action-needed" : "is-all-done"
@@ -962,7 +1217,7 @@ export default function RuleTransformationPage() {
                 ) : (
                   <>
                     <strong>
-                      All {listings.length} Products Ready for Validation Gate!
+                      All {activeListings.length} Products Ready for Validation Gate!
                     </strong>
                     <span>
                       Every required Amazon attribute has been answered and
@@ -977,15 +1232,16 @@ export default function RuleTransformationPage() {
             <div className="rt-guide-right">
               <div className="rt-guide-progress">
                 <span className="rt-guide-progress-label">
-                  {completedProductsCount}/{listings.length} Ready
+                  {completedProductsCount}/{activeListings.length} Ready
                 </span>
                 <div className="rt-guide-progress-bar">
                   <div
                     style={{
                       width: `${
-                        listings.length > 0
+                        activeListings.length > 0
                           ? Math.round(
-                              (completedProductsCount / listings.length) * 100
+                              (completedProductsCount / activeListings.length) *
+                                100
                             )
                           : 0
                       }%`,
@@ -1053,7 +1309,13 @@ export default function RuleTransformationPage() {
                 <button
                   type="button"
                   className="rt-btn-ghost"
-                  onClick={() => runWorkspaceTransformation()}
+                  onClick={() =>
+                    runWorkspaceTransformation(
+                      targetTransformIds
+                        ? { productIds: targetTransformIds }
+                        : undefined
+                    )
+                  }
                 >
                   <RotateCcw size={13} /> Retry
                 </button>
@@ -1065,7 +1327,7 @@ export default function RuleTransformationPage() {
         <section className="rt-kpi-grid">
           <div className="rt-card rt-kpi-card">
             <span className="rt-caps">CANDIDATE LISTINGS</span>
-            <strong>{listings.length}</strong>
+            <strong>{activeListings.length}</strong>
             <small>
               Persisted in <code>TRANSFORMED</code> state
             </small>
@@ -1151,7 +1413,7 @@ export default function RuleTransformationPage() {
               </div>
             </div>
 
-            {runningTransform && listings.length === 0 ? (
+            {runningTransform && activeListings.length === 0 ? (
               <div className="rt-skel-stack">
                 {[0, 1, 2].map((i) => (
                   <Skeleton key={i} height={60} />
@@ -1161,8 +1423,8 @@ export default function RuleTransformationPage() {
               <div className="rt-empty">
                 <Layers size={22} />
                 <p>
-                  {listings.length === 0
-                    ? 'No transformed candidate listings yet. Click "Run Rule Transformation" above.'
+                  {activeListings.length === 0
+                    ? 'No newly mapped candidate listings yet. Click "Run Rule Transformation" above.'
                     : "No listings match the selected filter."}
                 </p>
               </div>
@@ -1760,7 +2022,7 @@ export default function RuleTransformationPage() {
             - Smoothly fades/slides out at questions and re-appears on scroll up
             - Permanently disappears when totalRemainingQuestions reaches 0
            ================================================================= */}
-        {listings.length > 0 && totalRemainingQuestions > 0 && (
+        {activeListings.length > 0 && totalRemainingQuestions > 0 && (
           <button
             type="button"
             className={`rt-floating-thumb ${

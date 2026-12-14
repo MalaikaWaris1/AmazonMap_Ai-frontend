@@ -10,6 +10,8 @@ const authDelay = (ms = 600) => new Promise((resolve) => setTimeout(resolve, ms)
 
 // Dummy user database (Demo ke liye)
 const MOCK_USERS_KEY = "amazonmap_mock_users";
+const MOCK_RESET_EMAIL_KEY = "amazonmap_mock_reset_email";
+const DEMO_RESET_TOKEN = "demo-reset-token-123";
 
 const getMockUsers = () => {
     const saved = localStorage.getItem(MOCK_USERS_KEY);
@@ -20,6 +22,7 @@ const getMockUsers = () => {
             fullName: "Malaika Waris",
             email: "seller@amazonmap.ai",
             password: "Password123",
+            onboardingCompleted: true,
             createdAt: new Date().toISOString(),
         },
     ];
@@ -42,6 +45,7 @@ export const registerUserApi = async ({ fullName, email, password }) => {
             fullName,
             email: email.toLowerCase(),
             password,
+            onboardingCompleted: false,
             createdAt: new Date().toISOString(),
         };
         localStorage.setItem(MOCK_USERS_KEY, JSON.stringify([...users, newUser]));
@@ -70,7 +74,7 @@ export const loginUserApi = async ({ email, password }) => {
         if (!foundUser) {
             throw new Error("User does not exist");
         }
-        if (foundUser.password && foundUser.password !== password) {
+        if (foundUser.password !== password) {
             throw new Error("Invalid credentials");
         }
 
@@ -102,6 +106,7 @@ export const googleLoginApi = async (googleToken = "mock_google_id_token") => {
             fullName: "Malaika Waris",
             email: "malaika.seller@gmail.com",
             googleId: "google_oauth_1092837465",
+            onboardingCompleted: false,
         };
         return {
             message: "Google login successful",
@@ -130,9 +135,10 @@ export const forgotPasswordApi = async ({ email }) => {
         if (!found) {
             throw new Error("User not found with this email");
         }
+        localStorage.setItem(MOCK_RESET_EMAIL_KEY, found.email.toLowerCase());
         return {
             message: "Password reset link sent to email",
-            demoResetToken: "demo-reset-token-123",
+            demoResetToken: DEMO_RESET_TOKEN,
         };
     }
 
@@ -150,7 +156,20 @@ export const forgotPasswordApi = async ({ email }) => {
 export const resetPasswordApi = async ({ token, newPassword }) => {
     if (USE_MOCK_AUTH) {
         await authDelay();
-        if (!token) throw new Error("Invalid or expired reset token");
+        if (!token || token.trim() !== DEMO_RESET_TOKEN) {
+            throw new Error("Invalid or expired reset token");
+        }
+
+        const targetEmail = localStorage.getItem(MOCK_RESET_EMAIL_KEY);
+        if (targetEmail) {
+            const users = getMockUsers();
+            const updatedUsers = users.map((u) =>
+                u.email.toLowerCase() === targetEmail ? { ...u, password: newPassword } : u
+            );
+            localStorage.setItem(MOCK_USERS_KEY, JSON.stringify(updatedUsers));
+            localStorage.removeItem(MOCK_RESET_EMAIL_KEY);
+        }
+
         return { message: "Password reset successfully. You can now login." };
     }
 

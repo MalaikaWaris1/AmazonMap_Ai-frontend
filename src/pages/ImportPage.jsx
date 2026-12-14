@@ -408,41 +408,55 @@ export default function ImportPage() {
         </div>
 
         {/* Saved Catalog Summary Card */}
-        {importedProducts.length > 0 && (
-          <div className="imp-card imp-imported">
-            <div className="imp-toolbar">
-              <div className="imp-grow">
-                <p className="caps">Catalog database (rawShopifyData saved)</p>
-                <p className="muted">
-                  {importedProducts.length} product(s) ready for Data Cleaning &amp; Audit.
-                </p>
-              </div>
-              <span className="pill pill-success">
-                <CheckCircle2 size={12} /> {importedProducts.length} in catalog
-              </span>
-            </div>
-            <div className="imp-imported-list">
-              {importedProducts.map((p) => (
-                <div key={p.shopifyProductId} className="imp-imported-row">
-                  {p.imageUrl && (
-                    <img
-                      src={p.imageUrl}
-                      alt={p.title}
-                      className="imp-thumb"
-                    />
-                  )}
-                  <div className="imp-imported-text">
-                    <b>{p.title}</b>
-                    <small className="muted">
-                      {p.sku} · {p.category} · ${Number(p.price).toFixed(2)}
-                    </small>
-                  </div>
-                  <span className="pill pill-success">Saved</span>
+        {/* Saved Catalog Summary Card */}
+        {importedProducts.length > 0 && (() => {
+          const displayedProducts =
+            justImportedIds.size > 0
+              ? importedProducts.filter((p) => justImportedIds.has(p.shopifyProductId))
+              : importedProducts;
+
+          return (
+            <div className="imp-card imp-imported">
+              <div className="imp-toolbar">
+                <div className="imp-grow">
+                  <p className="caps">
+                    {justImportedIds.size > 0
+                      ? "Newly imported batch (rawShopifyData saved)"
+                      : "Catalog database (rawShopifyData saved)"}
+                  </p>
+                  <p className="muted">
+                    {displayedProducts.length} product(s) ready for Data Cleaning &amp; Audit
+                    {justImportedIds.size > 0 &&
+                      ` · ${importedProducts.length} total in workspace`}
+                  </p>
                 </div>
-              ))}
+                <span className="pill pill-success">
+                  <CheckCircle2 size={12} /> {displayedProducts.length} saved
+                </span>
+              </div>
+              <div className="imp-imported-list">
+                {displayedProducts.map((p) => (
+                  <div key={p.shopifyProductId} className="imp-imported-row">
+                    {p.imageUrl && (
+                      <img
+                        src={p.imageUrl}
+                        alt={p.title}
+                        className="imp-thumb"
+                      />
+                    )}
+                    <div className="imp-imported-text">
+                      <b>{p.title}</b>
+                      <small className="muted">
+                        {p.sku} · {p.category} · ${Number(p.price).toFixed(2)}
+                      </small>
+                    </div>
+                    <span className="pill pill-success">Saved</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         <StepFooter
           to="/dashboard/clean"

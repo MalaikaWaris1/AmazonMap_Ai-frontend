@@ -43,7 +43,6 @@ import "./DashboardPage.css";
 
 const ULTRA_SMOOTH_EASE = [0.16, 1, 0.3, 1];
 
-// Triggers only when the user actually scrolls to that specific section
 const STRICT_VIEWPORT = {
   once: true,
   amount: 0.35,
@@ -203,7 +202,6 @@ function AmazonBrandIcon({ height = 18, className = "" }) {
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
-// Official Shopify & Amazon Palette for Charts and Stage Meters
 const colors = {
   shopify: "#008060",
   shopifyLime: "#5e8e3e",
@@ -224,6 +222,22 @@ const tooltipStyle = {
   fontSize: 12,
 };
 
+// Higher rank = further along in the pipeline (prevents stale records overwriting LISTED items)
+const STATUS_RANK = {
+  IMPORTED: 1,
+  CLEANED: 2,
+  MAPPED: 3,
+  TRANSFORMED: 4,
+  VALIDATION_FAILED: 5,
+  READY_FOR_REVIEW: 6,
+  REJECTED: 6,
+  APPROVED: 7,
+  SUBMITTED: 8,
+  PROCESSING: 9,
+  ACTION_REQUIRED: 9,
+  LISTED: 10,
+};
+
 function formatRelativeTime(isoString) {
   if (!isoString) return "Recently";
   const diffMs = Date.now() - new Date(isoString).getTime();
@@ -237,13 +251,13 @@ function formatRelativeTime(isoString) {
   return `${days}d ago`;
 }
 
-// Fetch workspace products from the backend or local storage, with fallback to cached data if necessary
 async function fetchWorkspaceProducts(workspaceId, token) {
   if (!USE_MOCK_BACKEND) {
     try {
       const headers = {};
       const authToken =
         token ||
+        localStorage.getItem("amazonmap_access_token") ||
         localStorage.getItem("accessToken") ||
         localStorage.getItem("token");
       if (authToken) headers.Authorization = `Bearer ${authToken}`;
@@ -273,7 +287,12 @@ async function fetchWorkspaceProducts(workspaceId, token) {
       const raw = JSON.parse(localStorage.getItem(key) || "null");
       if (!raw) continue;
       if (Array.isArray(raw[workspaceId])) return raw[workspaceId];
-      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw)) {
+        const filtered = raw.filter(
+          (p) => !p.workspaceId || p.workspaceId === workspaceId
+        );
+        if (filtered.length > 0) return filtered;
+      }
     }
   } catch {
     // Ignore
@@ -289,7 +308,42 @@ function readLocalListings(workspaceId) {
     return [];
   }
 }
-// DashboardPage component that displays the main dashboard with insights, activity, and connected accounts
+
+function mergeUniqueListings(localListings, remoteListings) {
+  const listingsMap = new Map();
+
+  for (const item of [...localListings, ...remoteListings]) {
+    if (!item) continue;
+    // Normalize by SKU first so local & MongoDB records for the same product never duplicate
+    const rawKey = item.sku || item._id || item.listingId;
+    if (!rawKey) continue;
+    const key = String(rawKey).trim().toUpperCase();
+
+    const existing = listingsMap.get(key);
+    if (!existing) {
+      listingsMap.set(key, item);
+      continue;
+    }
+
+    const existingTime = new Date(
+      existing.updatedAt || existing.createdAt || 0
+    ).getTime();
+    const itemTime = new Date(item.updatedAt || item.createdAt || 0).getTime();
+
+    if (itemTime > existingTime) {
+      listingsMap.set(key, item);
+    } else if (itemTime === existingTime) {
+      const existingRank = STATUS_RANK[existing.status] || 0;
+      const itemRank = STATUS_RANK[item.status] || 0;
+      if (itemRank >= existingRank) {
+        listingsMap.set(key, item);
+      }
+    }
+  }
+
+  return Array.from(listingsMap.values());
+}
+
 export default function DashboardPage() {
   const [range, setRange] = useState("weekly");
   const [insights, setInsights] = useState(null);
@@ -298,7 +352,6 @@ export default function DashboardPage() {
   const [accountsError, setAccountsError] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
-  // Dedicated section refs so animations stay paused until user scrolls to them
   const throughputRef = useRef(null);
   const healthRef = useRef(null);
   const stagesSectionRef = useRef(null);
@@ -322,7 +375,6 @@ export default function DashboardPage() {
   const { activeWorkspace } = useWorkspace();
   const { unlocked, unlock } = usePipeline();
 
-  // Reset dashboard state whenever the active workspace changes
   useEffect(() => {
     let active = true;
 
@@ -348,69 +400,85 @@ export default function DashboardPage() {
           ? overviewRes.listings
           : [];
 
-        // Merge local & backend listings by ID/SKU without duplicates
-        const listingsMap = new Map();
-        for (const item of [...localListings, ...remoteListings]) {
-          const key = String(item._id || item.listingId || item.sku);
-          listingsMap.set(key, item);
-        }
-        const listings = Array.from(listingsMap.values());
+        const listings = mergeUniqueListings(localListings, remoteListings);
 
         const totalImported = Math.max(products.length, listings.length);
-        const cleanedCount =
-          products.filter((p) =>
-            [
-              "CLEANED",
-              "MAPPED",
-              "TRANSFORMED",
-              "READY_FOR_REVIEW",
-              "APPROVED",
-              "LISTED",
-            ].includes(p.status)
-          ).length || totalImported;
 
-        const mappedCount =
-          listings.length ||
-          products.filter((p) =>
-            ["MAPPED", "TRANSFORMED", "APPROVED", "LISTED"].includes(p.status)
-          ).length;
+        const cleanedProductsCount = products.filter((p) =>
+          [
+            "CLEANED",
+            "MAPPED",
+            "TRANSFORMED",
+            "READY_FOR_REVIEW",
+            "APPROVED",
+            "LISTED",
+          ].includes(p.status)
+        ).length;
+        // Any product that already produced an Amazon listing has also passed cleaning
+        const cleanedCount = Math.min(
+          totalImported,
+          Math.max(cleanedProductsCount, listings.length)
+        );
+
+        const mappedProductsCount = products.filter((p) =>
+          ["MAPPED", "TRANSFORMED", "APPROVED", "LISTED"].includes(p.status)
+        ).length;
+        const mappedCount = Math.min(
+          totalImported,
+          Math.max(listings.length, mappedProductsCount)
+        );
 
         const transformedCount = listings.filter((l) =>
           [
             "TRANSFORMED",
             "VALIDATION_FAILED",
             "READY_FOR_REVIEW",
+            "REJECTED",
             "APPROVED",
             "SUBMITTED",
             "PROCESSING",
-            "LISTED",
             "ACTION_REQUIRED",
+            "LISTED",
           ].includes(l.status)
         ).length;
 
         const validatedCount = listings.filter((l) =>
           [
             "READY_FOR_REVIEW",
+            "REJECTED",
             "APPROVED",
             "SUBMITTED",
             "PROCESSING",
+            "ACTION_REQUIRED",
             "LISTED",
           ].includes(l.status)
         ).length;
 
         const approvedCount = listings.filter((l) =>
-          ["APPROVED", "SUBMITTED", "PROCESSING", "LISTED"].includes(l.status)
+          [
+            "APPROVED",
+            "SUBMITTED",
+            "PROCESSING",
+            "ACTION_REQUIRED",
+            "LISTED",
+          ].includes(l.status)
         ).length;
 
-        const listedCount =
-          overviewRes?.metrics?.listed ??
-          listings.filter((l) => l.status === "LISTED").length;
+        const localListedCount = listings.filter(
+          (l) => l.status === "LISTED"
+        ).length;
+        const listedCount = Math.max(
+          Number(overviewRes?.metrics?.listed || 0),
+          localListedCount
+        );
 
-        const inProgressCount =
-          overviewRes?.metrics?.inProgress ??
-          listings.filter((l) =>
-            ["SUBMITTED", "PROCESSING"].includes(l.status)
-          ).length;
+        const localInProgressCount = listings.filter((l) =>
+          ["SUBMITTED", "PROCESSING"].includes(l.status)
+        ).length;
+        const inProgressCount = Math.max(
+          Number(overviewRes?.metrics?.inProgress || 0),
+          localInProgressCount
+        );
 
         const needsAttentionCount = listings.filter((l) =>
           ["VALIDATION_FAILED", "ACTION_REQUIRED", "REJECTED"].includes(
@@ -422,7 +490,7 @@ export default function DashboardPage() {
           ["READY_FOR_REVIEW", "APPROVED"].includes(l.status)
         ).length;
 
-        // Top 4 KPI Summary Cards (Shopify Emerald -> Amazon Amber)
+        // Top 4 KPI Summary Cards
         const summary = [
           {
             label: "Imported catalog",
@@ -475,25 +543,93 @@ export default function DashboardPage() {
           },
         ];
 
-        // Throughput Area Chart Data
-        const bucketLabels =
-          range === "weekly"
-            ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            : ["Week 1", "Week 2", "Week 3", "Week 4"];
+        // Throughput Area Chart Data (Based on real product/listing timestamps)
+        const now = new Date();
+        const buckets = [];
 
-        const throughput = bucketLabels.map((label, idx) => {
-          const isLastBucket = idx === bucketLabels.length - 1;
+        if (range === "weekly") {
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date(now);
+            d.setDate(now.getDate() - i);
+            const endOfDay = new Date(
+              d.getFullYear(),
+              d.getMonth(),
+              d.getDate(),
+              23,
+              59,
+              59,
+              999
+            ).getTime();
+
+            const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+            buckets.push({
+              label: i === 0 ? `${dayName} (Today)` : dayName,
+              cutoff: endOfDay,
+            });
+          }
+        } else {
+          for (let i = 3; i >= 0; i--) {
+            const d = new Date(now);
+            d.setDate(now.getDate() - i * 7);
+            const endOfWeek = new Date(
+              d.getFullYear(),
+              d.getMonth(),
+              d.getDate(),
+              23,
+              59,
+              59,
+              999
+            ).getTime();
+
+            buckets.push({
+              label: i === 0 ? "This Week" : `Week ${4 - i}`,
+              cutoff: endOfWeek,
+            });
+          }
+        }
+
+        const getTimeMs = (item) => {
+          const ts = new Date(
+            item?.updatedAt || item?.importedAt || item?.createdAt || Date.now()
+          ).getTime();
+          return Number.isNaN(ts) ? Date.now() : ts;
+        };
+
+        const cleanedStatuses = [
+          "CLEANED",
+          "MAPPED",
+          "TRANSFORMED",
+          "READY_FOR_REVIEW",
+          "APPROVED",
+          "LISTED",
+        ];
+
+        const throughput = buckets.map((bucket, idx) => {
+          const isLastBucket = idx === buckets.length - 1;
+          if (isLastBucket) {
+            return {
+              label: bucket.label,
+              imported: totalImported,
+              cleaned: cleanedCount,
+              published: listedCount,
+            };
+          }
+
+          const prodUpToDay = products.filter(
+            (p) => getTimeMs(p) <= bucket.cutoff
+          );
+          const listUpToDay = listings.filter(
+            (l) => getTimeMs(l) <= bucket.cutoff
+          );
+
           return {
-            label,
-            imported: isLastBucket
-              ? totalImported
-              : Math.round((totalImported * (idx + 1)) / bucketLabels.length),
-            cleaned: isLastBucket
-              ? cleanedCount
-              : Math.round((cleanedCount * (idx + 1)) / bucketLabels.length),
-            published: isLastBucket
-              ? listedCount
-              : Math.round((listedCount * (idx + 1)) / bucketLabels.length),
+            label: bucket.label,
+            imported: Math.max(prodUpToDay.length, listUpToDay.length),
+            cleaned: Math.max(
+              prodUpToDay.filter((p) => cleanedStatuses.includes(p.status)).length,
+              listUpToDay.length
+            ),
+            published: listUpToDay.filter((l) => l.status === "LISTED").length,
           };
         });
 
@@ -519,7 +655,7 @@ export default function DashboardPage() {
                 .slice(0, 6)
             : [{ name: "No mapped items", listings: 0 }];
 
-        // 7 Pipeline Workflow Stage Cards (Shopify -> Bridge -> Amazon colors)
+        // 7 Pipeline Workflow Stage Cards
         const safeTotal = Math.max(totalImported, 1);
         const stages = [
           {
@@ -587,7 +723,7 @@ export default function DashboardPage() {
           },
         ];
 
-        // Recent Activity Feed built from real listing transitions
+        // Recent Activity Feed built from real listing transitions (newest first)
         const liveEvents = listings
           .slice()
           .sort(
@@ -608,15 +744,25 @@ export default function DashboardPage() {
             } else if (item.status === "APPROVED") {
               message = `${title} (${item.sku}) explicitly approved by seller.`;
               tone = "shopify";
+            } else if (item.status === "READY_FOR_REVIEW") {
+              message = `${title} (${item.sku}) passed validation and awaits sign-off.`;
+              tone = "shopifyLime";
             } else if (
               item.status === "VALIDATION_FAILED" ||
-              item.status === "ACTION_REQUIRED"
+              item.status === "ACTION_REQUIRED" ||
+              item.status === "REJECTED"
             ) {
               message = `${title} (${item.sku}) flagged as ${item.status}.`;
               tone = "destructive";
-            } else if (item.status === "PROCESSING") {
-              message = `${title} (${item.sku}) submitted to SP-API (Processing).`;
+            } else if (
+              item.status === "PROCESSING" ||
+              item.status === "SUBMITTED"
+            ) {
+              message = `${title} (${item.sku}) submitted to SP-API (${item.status}).`;
               tone = "warning";
+            } else if (item.status === "TRANSFORMED") {
+              message = `${title} (${item.sku}) transformed into Amazon schema.`;
+              tone = "amazonDark";
             }
 
             return {
@@ -661,14 +807,17 @@ export default function DashboardPage() {
       }
     };
 
-    // 2. Load real connected Shopify & Amazon accounts for the active workspace
+    // 2. Load real connected Shopify & Amazon accounts independently
     const loadWorkspaceConnections = async () => {
       try {
         const liveAccounts = [];
+        let hasShopify = false;
+        let hasAmazon = false;
 
         if (workspaceId) {
           const localShopify = getConnectedShopifyStore(workspaceId);
           if (localShopify?.isActive) {
+            hasShopify = true;
             liveAccounts.push({
               name: "Shopify",
               apiLabel: "Admin GraphQL API",
@@ -683,42 +832,52 @@ export default function DashboardPage() {
               accessToken
             );
             if (amzStatus?.connected) {
+              hasAmazon = true;
               liveAccounts.push({
                 name: "Amazon SP-API",
                 apiLabel: "Selling Partner API (SP-API)",
-                detail: `${amzStatus.nickname || "Sandbox Store"} · ${amzStatus.marketplaceId}`,
+                detail: `${amzStatus.nickname || "Sandbox Store"} · ${
+                  amzStatus.marketplaceId
+                }`,
                 connected: true,
               });
             }
           } catch {
-            // Fall back to settings API below if backend status endpoint is offline
+            // Check settings API below for any missing channel
           }
         }
 
-        if (liveAccounts.length > 0) {
-          if (active) setConnectedAccounts(liveAccounts);
-          return;
+        if (!hasShopify || !hasAmazon) {
+          const settingsRes = await apiService
+            .getSettings()
+            .catch(() => ({ accounts: [] }));
+          const fallbackAccounts = Array.isArray(settingsRes?.accounts)
+            ? settingsRes.accounts
+            : [];
+
+          for (const account of fallbackAccounts) {
+            if (!account.connected) continue;
+            const lowerName = account.name.toLowerCase();
+
+            if (!hasShopify && lowerName.includes("shopify")) {
+              hasShopify = true;
+              liveAccounts.push({
+                ...account,
+                apiLabel: "Admin GraphQL API",
+              });
+            } else if (!hasAmazon && lowerName.includes("amazon")) {
+              hasAmazon = true;
+              liveAccounts.push({
+                ...account,
+                apiLabel: "Selling Partner API (SP-API)",
+              });
+            }
+          }
         }
 
-        const { accounts } = await apiService.getSettings();
-        if (!active) return;
-
-        setConnectedAccounts(
-          accounts
-            .filter((account) => {
-              const name = account.name.toLowerCase();
-              return (
-                account.connected &&
-                (name.includes("shopify") || name.includes("amazon"))
-              );
-            })
-            .map((account) => ({
-              ...account,
-              apiLabel: account.name.toLowerCase().includes("shopify")
-                ? "Admin GraphQL API"
-                : "Selling Partner API (SP-API)",
-            }))
-        );
+        if (active) {
+          setConnectedAccounts(liveAccounts);
+        }
       } catch {
         if (active) setAccountsError(true);
       }
@@ -743,13 +902,12 @@ export default function DashboardPage() {
       "/dashboard/publish",
     ];
     const idx = stagePaths.indexOf(path);
-    const step = idx >= 0 ? idx + 4 : 4;
+    const step = idx >= 0 ? idx + 3 : 3;
 
     if (step > unlocked) unlock(step);
     navigate(path);
   };
 
-  // Render the main dashboard page with header, metrics, charts, activity feed, and connected accounts
   return (
     <AppShell
       title="Command Center"
@@ -894,7 +1052,7 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {/* 4. Performance Charts Grid (Animates only when scrolled into view) */}
+        {/* 4. Performance Charts Grid */}
         <section className="dash-chart-grid" aria-label="Performance charts">
           <motion.div
             ref={throughputRef}
@@ -978,7 +1136,12 @@ export default function DashboardPage() {
                       axisLine={false}
                       fontSize={12}
                     />
-                    <YAxis tickLine={false} axisLine={false} fontSize={12} />
+                    <YAxis
+                      allowDecimals={false}
+                      tickLine={false}
+                      axisLine={false}
+                      fontSize={12}
+                    />
                     <Tooltip contentStyle={tooltipStyle} />
                     <Legend
                       iconType="circle"
@@ -990,8 +1153,9 @@ export default function DashboardPage() {
                       dataKey="imported"
                       name="Imported (Shopify)"
                       stroke="#008060"
+                      strokeOpacity={0.45}
                       fill="url(#dashboard-shopify-import)"
-                      strokeWidth={2.2}
+                      strokeWidth={4}
                       animationDuration={1200}
                       animationEasing="ease-out"
                     />
@@ -1000,6 +1164,7 @@ export default function DashboardPage() {
                       dataKey="cleaned"
                       name="Cleaned & Mapped"
                       stroke="#96bf48"
+                      strokeDasharray="4 4"
                       fill="transparent"
                       strokeWidth={2}
                       animationDuration={1350}
@@ -1038,40 +1203,57 @@ export default function DashboardPage() {
             <p className="text-muted">Current workspace snapshot</p>
             <div className="dash-donut">
               {insights && isHealthInView ? (
-                <>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={insights.health}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={62}
-                        outerRadius={83}
-                        paddingAngle={3}
-                        stroke="none"
-                        animationDuration={1250}
-                        animationEasing="ease-out"
-                      >
-                        {insights.health.map((item) => (
-                          <Cell
-                            key={item.name}
-                            fill={colors[item.tone] || "#008060"}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip contentStyle={tooltipStyle} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="dash-donut-center">
-                    <strong>
-                      {insights.health.reduce(
-                        (sum, item) => sum + item.value,
-                        0
-                      )}
-                    </strong>
-                    <span className="text-xs text-muted">listings</span>
-                  </div>
-                </>
+                (() => {
+                  const healthTotal = insights.health.reduce(
+                    (sum, item) => sum + item.value,
+                    0
+                  );
+                  const nonZeroSlices = insights.health.filter(
+                    (item) => item.value > 0
+                  ).length;
+
+                  return (
+                    <>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={
+                              healthTotal > 0
+                                ? insights.health
+                                : [{ name: "No listings yet", value: 1 }]
+                            }
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={62}
+                            outerRadius={83}
+                            paddingAngle={nonZeroSlices > 1 ? 3 : 0}
+                            stroke="none"
+                            animationDuration={1250}
+                            animationEasing="ease-out"
+                          >
+                            {healthTotal > 0 ? (
+                              insights.health.map((item) => (
+                                <Cell
+                                  key={item.name}
+                                  fill={colors[item.tone] || "#008060"}
+                                />
+                              ))
+                            ) : (
+                              <Cell fill="#e2e8f0" />
+                            )}
+                          </Pie>
+                          {healthTotal > 0 && (
+                            <Tooltip contentStyle={tooltipStyle} />
+                          )}
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="dash-donut-center">
+                        <strong>{healthTotal}</strong>
+                        <span className="text-xs text-muted">listings</span>
+                      </div>
+                    </>
+                  );
+                })()
               ) : (
                 <Skeleton height="100%" />
               )}
@@ -1090,7 +1272,7 @@ export default function DashboardPage() {
           </motion.div>
         </section>
 
-        {/* 5. 7 Pipeline Workflow Stage Cards (Animates only when scrolled into view) */}
+        {/* 5. 7 Pipeline Workflow Stage Cards */}
         <section ref={stagesSectionRef} aria-label="Pipeline stages">
           <motion.div
             className="dash-section-title"
@@ -1293,7 +1475,7 @@ export default function DashboardPage() {
           </motion.div>
         </section>
 
-        {/* 7. Account Connections (Animates only when scrolled into view) */}
+        {/* 7. Account Connections */}
         <motion.section
           ref={accountsSectionRef}
           className="account-section"

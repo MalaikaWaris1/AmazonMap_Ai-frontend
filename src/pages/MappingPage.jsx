@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
@@ -23,6 +23,9 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { getWorkspaceListingsOverviewApi } from "../api/amazonListingService.js";
 import { useAiMapping } from "../context/AiMappingContext.jsx";
 import { MARKETPLACE_ID } from "../api/aiMappingService.js";
 import "./MappingPage.css";
@@ -71,10 +74,84 @@ const ISSUE_LABELS = {
   limited_source_data: "Mapped from limited Shopify attributes",
 };
 
+function readLocalListedItems(workspaceId) {
+  const items = [];
+  try {
+    const all = JSON.parse(
+      localStorage.getItem("amazonmap_amazon_listings") || "{}"
+    );
+    const list =
+      workspaceId && Array.isArray(all[workspaceId])
+        ? all[workspaceId]
+        : Object.values(all).flat();
+
+    list.forEach((l) => {
+      if (
+        l &&
+        ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+      ) {
+        items.push(l);
+      }
+    });
+  } catch {
+    // Ignore storage read errors
+  }
+  return items;
+}
+
+function getMatchedListedTimestamp(product, listedItems) {
+  const prodId = String(product._id || "").trim();
+  const shopifyId = String(
+    product.shopifyProductId || product.originalData?.shopifyProductId || ""
+  ).trim();
+  const prodSkus = [
+    product.cleanedData?.sku,
+    product.originalData?.sku,
+    product.sku,
+  ]
+    .filter(Boolean)
+    .map((s) => String(s).trim().toUpperCase())
+    .filter((s) => s !== "N/A");
+
+  const prodTitle = String(
+    product.cleanedData?.title ||
+      product.originalData?.title ||
+      product.title ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+
+  for (const l of listedItems) {
+    const lProdId = String(l.productId?._id || l.productId || "").trim();
+    const lShopifyId = String(l.shopifyProductId || "").trim();
+    const lSku = String(l.sku || "").trim().toUpperCase();
+    const lTitle = String(l.candidatePayload?.item_name || l.title || "")
+      .trim()
+      .toLowerCase();
+
+    const isMatch =
+      (prodId && lProdId && prodId === lProdId) ||
+      (shopifyId && lShopifyId && shopifyId === lShopifyId) ||
+      (lSku && lSku !== "N/A" && prodSkus.includes(lSku)) ||
+      (prodTitle && lTitle && prodTitle === lTitle);
+
+    if (isMatch) {
+      return new Date(
+        l.listedAt || l.updatedAt || l.createdAt || 0
+      ).getTime();
+    }
+  }
+
+  return null;
+}
+
 // MappingPage component that displays the AI-based mapping dashboard with queue, inspector, and controls
 export default function MappingPage() {
   const navigate = useNavigate();
   const inspectorRef = useRef(null);
+  const { accessToken } = useAuth();
+  const { activeWorkspace } = useWorkspace();
 
   const {
     serviceHealth,
@@ -100,6 +177,57 @@ export default function MappingPage() {
     triggerAiMapping,
   } = useAiMapping();
 
+  const [remoteListedItems, setRemoteListedItems] = useState([]);
+  const workspaceId = activeWorkspace?._id || "ws_demo_active";
+
+  // Fetch already-listed items so previously published products do not reappear in the queue
+  useEffect(() => {
+    let active = true;
+    getWorkspaceListingsOverviewApi({ workspaceId }, accessToken)
+      .then((res) => {
+        if (!active) return;
+        const listed = (res?.listings || []).filter((l) =>
+          ["LISTED", "PUBLISHED"].includes(String(l.status || "").toUpperCase())
+        );
+        setRemoteListedItems(listed);
+      })
+      .catch(() => {
+        if (active) setRemoteListedItems([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, accessToken, products.length]);
+
+  const allListedItems = [
+    ...readLocalListedItems(workspaceId),
+    ...remoteListedItems,
+  ];
+
+  // Exclude already-live products (unless explicitly re-imported) & show newest first
+  const activeProducts = products
+    .filter((p) => {
+      const prodStatus = String(p.status || "").toUpperCase();
+      if (["LISTED", "PUBLISHED"].includes(prodStatus)) return false;
+
+      const listedAt = getMatchedListedTimestamp(p, allListedItems);
+      if (listedAt !== null) {
+        if (prodStatus === "IMPORTED") return true;
+        const reimportedAt = p.importedAt ? new Date(p.importedAt).getTime() : 0;
+        if (reimportedAt > listedAt) return true;
+        return false;
+      }
+
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const tA = new Date(a.importedAt || a.createdAt || 0).getTime();
+      const tB = new Date(b.importedAt || b.createdAt || 0).getTime();
+      return tB - tA;
+    });
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -119,6 +247,17 @@ export default function MappingPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ensure the inspector automatically focuses on the newly imported/active product
+  useEffect(() => {
+    if (
+      activeProducts.length > 0 &&
+      !activeProducts.some((p) => String(p._id) === String(selectedProductId))
+    ) {
+      loadDetail(activeProducts[0]._id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProducts.length, selectedProductId]);
 
   const handleFilterChange = (nextStatus) => {
     setStatusFilter(nextStatus);
@@ -141,20 +280,21 @@ export default function MappingPage() {
     }
   };
 
-  const currentIdx = products.findIndex(
+  const currentIdx = activeProducts.findIndex(
     (p) => String(p._id) === String(selectedProductId)
   );
 
   const handlePrevProduct = () => {
-    if (products.length <= 1) return;
-    const prevIdx = currentIdx <= 0 ? products.length - 1 : currentIdx - 1;
-    loadDetail(products[prevIdx]._id);
+    if (activeProducts.length <= 1) return;
+    const prevIdx =
+      currentIdx <= 0 ? activeProducts.length - 1 : currentIdx - 1;
+    loadDetail(activeProducts[prevIdx]._id);
   };
 
   const handleNextProduct = () => {
-    if (products.length <= 1) return;
-    const nextIdx = (currentIdx + 1) % products.length;
-    loadDetail(products[nextIdx]._id);
+    if (activeProducts.length <= 1) return;
+    const nextIdx = (currentIdx + 1) % activeProducts.length;
+    loadDetail(activeProducts[nextIdx]._id);
   };
 
   const activeMapping = detail?.aiMapping || {};
@@ -316,7 +456,14 @@ export default function MappingPage() {
             <button
               type="button"
               className="map-btn-primary"
-              onClick={() => triggerAiMapping({ force: false })}
+              onClick={() =>
+                triggerAiMapping({
+                  ...(activeProducts.length > 0
+                    ? { productIds: activeProducts.map((p) => p._id) }
+                    : {}),
+                  force: false,
+                })
+              }
               disabled={startingJob || statusCounts.running}
             >
               {startingJob || statusCounts.running ? (
@@ -430,7 +577,10 @@ export default function MappingPage() {
                   Select a product below to view its generated Amazon SP-API schema in the inspector
                 </p>
               </div>
-              <span className="map-count-tag">{pagination.total} items</span>
+              <span className="map-count-tag">
+                {activeProducts.length}{" "}
+                {activeProducts.length === 1 ? "item" : "items"}
+              </span>
             </div>
 
             <div className="map-filter-bar">
@@ -466,15 +616,15 @@ export default function MappingPage() {
                   <Skeleton key={i} height={60} />
                 ))}
               </div>
-            ) : products.length === 0 ? (
+            ) : activeProducts.length === 0 ? (
               <div className="map-empty">
                 <Sparkles size={22} />
-                <p>No products match the selected mapping filter.</p>
+                <p>No newly imported products pending AI mapping.</p>
               </div>
             ) : (
               <>
                 <div className="map-product-list">
-                  {products.map((item) => {
+                  {activeProducts.map((item) => {
                     const isSelected =
                       String(item._id) === String(selectedProductId);
                     const st = item.aiMapping?.status || "not_mapped";
@@ -757,8 +907,8 @@ export default function MappingPage() {
                 <div className="map-inspector-footer">
                   <span className="map-inspector-count">
                     {currentIdx >= 0
-                      ? `Inspecting item ${currentIdx + 1} of ${products.length}`
-                      : `${products.length} items in queue`}
+                      ? `Inspecting item ${currentIdx + 1} of ${activeProducts.length}`
+                      : `${activeProducts.length} items in queue`}
                   </span>
 
                   <div className="map-inspector-nav">
@@ -766,7 +916,7 @@ export default function MappingPage() {
                       type="button"
                       className="map-btn-nav"
                       onClick={handlePrevProduct}
-                      disabled={products.length <= 1}
+                      disabled={activeProducts.length <= 1}
                     >
                       <ArrowLeft size={15} />
                       <span>Previous Product</span>
@@ -776,7 +926,7 @@ export default function MappingPage() {
                       type="button"
                       className="map-btn-nav map-btn-nav--primary"
                       onClick={handleNextProduct}
-                      disabled={products.length <= 1}
+                      disabled={activeProducts.length <= 1}
                     >
                       <span>Next Product</span>
                       <ArrowRight size={15} />
