@@ -1,10 +1,11 @@
-import { getConnectedShopifyStore } from "./shopifyService.js";
-
-// 🔄 Toggle: Demo ke liye `true` rakhein, real backend ke liye `false` kar dein
+// Toggle: Demo ke liye `true` rakhein, real backend ke liye `false` kar dein
 export const USE_MOCK_BACKEND = true;
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1"
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 const IMPORTED_PRODUCTS_KEY = "amazonmap_imported_products";
 const IMPORT_STATS_KEY = "amazonmap_import_stats";
@@ -188,27 +189,29 @@ export const getSavedImportStats = (workspaceId) => {
   }
 };
 
-// 1. Fetch Shopify Products
+// 1. Fetch Shopify Products (matches backend: GET /api/v1/shopify/display-products)
 export const fetchShopifyProductsApi = async (
   { workspaceId, limit = 50 },
   accessToken
 ) => {
-  if (!USE_MOCK_BACKEND && accessToken && workspaceId) {
-    const url = `${API_BASE_URL}/shopify/products?workspaceId=${encodeURIComponent(
+  if (!USE_MOCK_BACKEND && workspaceId) {
+    const url = `${API_BASE_URL}/shopify/display-products?workspaceId=${encodeURIComponent(
       workspaceId
     )}&limit=${limit}`;
 
     const response = await fetch(url, {
       method: "GET",
       headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
+      credentials: "include",
     });
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.error || "Failed to fetch products from Shopify.");
+      throw new Error(
+        errData.error || errData.message || "Failed to fetch products from Shopify."
+      );
     }
 
     const data = await response.json();
@@ -259,13 +262,14 @@ export const importSelectedProductsApi = async (
 
   let statsResult = null;
 
-  if (!USE_MOCK_BACKEND && accessToken && workspaceId) {
+  if (!USE_MOCK_BACKEND && workspaceId) {
     const response = await fetch(`${API_BASE_URL}/shopify/start-import`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
+      credentials: "include",
       body: JSON.stringify({
         workspaceId,
         selectedProducts: payloadProducts,
@@ -274,7 +278,7 @@ export const importSelectedProductsApi = async (
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.error || "Shopify import failed");
+      throw new Error(data.error || data.message || "Shopify import failed");
     }
     statsResult = data.stats;
   } else {

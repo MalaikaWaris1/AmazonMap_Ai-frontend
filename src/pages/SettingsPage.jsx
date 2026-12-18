@@ -18,7 +18,7 @@ import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import {
   connectShopifyStoreApi,
   disconnectShopifyStoreApi,
-  getConnectedShopifyStore,
+  getShopifyStatusApi,
 } from "../api/shopifyService.js";
 import {
   AMAZON_MARKETPLACES,
@@ -66,7 +66,8 @@ export default function SettingsPage() {
     setNotice({ type, text });
     setTimeout(() => setNotice(null), 4000);
   };
-// Load the user's full name when the component mounts or when the user object changes
+
+  // Load the user's full name when the component mounts or when the user object changes
   useEffect(() => {
     setFullName(user?.fullName || "Malaika Waris");
   }, [user]);
@@ -74,17 +75,32 @@ export default function SettingsPage() {
   // Load Active Workspace Connections
   useEffect(() => {
     const workspaceId = activeWorkspace?._id;
-    if (!workspaceId) return;
-
-    const savedShopify = getConnectedShopifyStore(workspaceId);
-    if (savedShopify?.isActive) {
-      setShopifyStore(savedShopify);
-      setShopInput(savedShopify.shopDomain.replace(".myshopify.com", ""));
-    } else {
+    if (!workspaceId) {
       setShopifyStore(null);
+      setAmazonStatus({ connected: false });
+      return;
     }
 
     let cancelled = false;
+
+    getShopifyStatusApi({ workspaceId }, accessToken)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.connected && res?.store) {
+          setShopifyStore(res.store);
+          if (res.store.shopDomain) {
+            setShopInput(
+              res.store.shopDomain.replace(/\.myshopify\.com$/i, "")
+            );
+          }
+        } else {
+          setShopifyStore(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setShopifyStore(null);
+      });
+
     getAmazonStatusApi({ workspaceId }, accessToken)
       .then((res) => {
         if (cancelled) return;
@@ -117,37 +133,54 @@ export default function SettingsPage() {
       showNotice("error", "Please enter your Shopify store domain.");
       return;
     }
+    if (!activeWorkspace?._id) {
+      showNotice("error", "Please select an active workspace first.");
+      return;
+    }
     setShopifyBusy(true);
     try {
-      const res = await connectShopifyStoreApi({
-        shop: shopInput,
-        workspaceId: activeWorkspace?._id || "ws_demo_active",
-      });
-      if (res.mode === "mock") {
+      const res = await connectShopifyStoreApi(
+        {
+          shop: shopInput.trim(),
+          workspaceId: activeWorkspace._id,
+        },
+        accessToken
+      );
+      if (res?.store) {
         setShopifyStore(res.store);
         showNotice("success", `Connected to ${res.store.shopDomain}`);
+      } else if (res?.authUrl || res?.url) {
+        window.location.href = res.authUrl || res.url;
       }
     } catch (err) {
-      showNotice("error", err.message);
+      showNotice("error", err.message || "Failed to connect Shopify store.");
     } finally {
       setShopifyBusy(false);
     }
   };
 
   const handleDisconnectShopify = async () => {
-    await disconnectShopifyStoreApi();
-    setShopifyStore(null);
-    showNotice("success", "Shopify store disconnected.");
+    try {
+      await disconnectShopifyStoreApi();
+      setShopifyStore(null);
+      showNotice("success", "Shopify store disconnected.");
+    } catch (err) {
+      showNotice("error", err.message || "Failed to disconnect Shopify store.");
+    }
   };
 
   // Amazon Connect / Disconnect
   const handleConnectAmazon = async (e) => {
     e.preventDefault();
+    if (!activeWorkspace?._id) {
+      showNotice("error", "Please select an active workspace first.");
+      return;
+    }
     setAmazonBusy(true);
     try {
       const res = await connectAmazonSandboxApi(
         {
-          workspaceId: activeWorkspace?._id || "ws_demo_active",
+          workspaceId: activeWorkspace._id,
           marketplaceId,
           nickname,
         },
@@ -160,16 +193,20 @@ export default function SettingsPage() {
       });
       showNotice("success", res.message || "Amazon SP-API connected.");
     } catch (err) {
-      showNotice("error", err.message);
+      showNotice("error", err.message || "Failed to connect Amazon SP-API.");
     } finally {
       setAmazonBusy(false);
     }
   };
 
   const handleDisconnectAmazon = async () => {
-    await disconnectAmazonStoreApi();
-    setAmazonStatus({ connected: false });
-    showNotice("success", "Amazon SP-API disconnected.");
+    try {
+      await disconnectAmazonStoreApi();
+      setAmazonStatus({ connected: false });
+      showNotice("success", "Amazon SP-API disconnected.");
+    } catch (err) {
+      showNotice("error", err.message || "Failed to disconnect Amazon store.");
+    }
   };
 
   // Team Invite
@@ -231,6 +268,10 @@ export default function SettingsPage() {
 
   const getMarketplaceName = (id) =>
     AMAZON_MARKETPLACES.find((m) => m.id === id)?.label || id;
+
+  const isShopifyConnected = Boolean(
+    shopifyStore && shopifyStore.isActive !== false
+  );
 
   return (
     <AppShell
@@ -344,14 +385,14 @@ export default function SettingsPage() {
                     <h4>Shopify Store</h4>
                     <span>Admin GraphQL API</span>
                   </div>
-                  {shopifyStore?.isActive && (
+                  {isShopifyConnected && (
                     <span className="stg-badge-active">
                       <CheckCircle2 size={13} /> Connected
                     </span>
                   )}
                 </div>
 
-                {shopifyStore?.isActive ? (
+                {isShopifyConnected ? (
                   <div className="stg-connected-body">
                     <div className="stg-detail-row">
                       <span>Store Domain</span>

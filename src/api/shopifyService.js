@@ -1,19 +1,61 @@
-// ==========================================
-// SHOPIFY STORE API SERVICE (Mock + OAuth Ready)
-// ==========================================
-const API_BASE_URL =
-    import.meta.env.VITE_SHOPIFY_API_URL || "http://localhost:5000/api/v1/shopify";
+// Resolve /api/v1/shopify cleanly from frontend environment variables
+const RAW_API_ROOT = (
+    import.meta.env.VITE_SHOPIFY_API_URL ||
+    import.meta.env.VITE_API_URL ||
+    "http://localhost:5000/api/v1"
+)
+    .trim()
+    .replace(/\/+$/, "");
 
-// Demo ke liye true rakhein; jab backend connect karein toh false kar dein
-const USE_MOCK_SHOPIFY = true;
+const API_BASE_URL = /\/shopify$/i.test(RAW_API_ROOT)
+    ? RAW_API_ROOT
+    : `${RAW_API_ROOT}/shopify`;
 
-const shopifyDelay = (ms = 900) => new Promise((resolve) => setTimeout(resolve, ms));
+const requestShopifyApi = async (
+    endpoint,
+    options = {},
+    accessToken = "",
+    fallbackError = "Shopify request failed."
+) => {
+    const headers = { ...(options.headers || {}) };
+    if (options.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+    }
+    if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+    }
 
-const MOCK_STORE_KEY = "amazonmap_shopify_store";
+    let res;
+    try {
+        res = await fetch(`${API_BASE_URL}${endpoint}`, {
+            ...options,
+            headers,
+            credentials: "include",
+        });
+    } catch {
+        throw new Error(
+            "Unable to reach the server. Please make sure the backend is running."
+        );
+    }
 
-// Domain formatter matching backend authShopify logic
+    let data = {};
+    try {
+        data = await res.json();
+    } catch {
+        data = {};
+    }
+
+    if (!res.ok) {
+        const err = new Error(data.error || data.message || fallbackError);
+        err.status = res.status;
+        throw err;
+    }
+
+    return data;
+};
+
 export const formatShopDomain = (rawShop = "") => {
-    const cleaned = rawShop
+    const cleaned = String(rawShop)
         .toLowerCase()
         .trim()
         .replace(/^https?:\/\//, "")
@@ -23,61 +65,61 @@ export const formatShopDomain = (rawShop = "") => {
     return cleaned.includes(".myshopify.com") ? cleaned : `${cleaned}.myshopify.com`;
 };
 
-// 1. CONNECT SHOPIFY STORE (Matches backend: GET /auth?shop=...&workspaceId=...)
-export const connectShopifyStoreApi = async ({ shop, workspaceId }) => {
+// 1. REQUEST SIGNED OAUTH URL AND REDIRECT (POST /auth-url)
+export const connectShopifyStoreApi = async ({ shop, workspaceId }, accessToken) => {
     if (!workspaceId) {
-        throw new Error("Workspace ID zaroori hai. Pehle workspace create karein.");
+        throw new Error("Workspace ID is required. Please create a workspace first.");
     }
 
     const shopDomain = formatShopDomain(shop);
     const slugPart = shopDomain.replace(".myshopify.com", "");
 
-    if (!slugPart || !/^[a-z0-9][a-z0-9-]{1,50}$/.test(slugPart)) {
-        throw new Error("Valid Shopify store domain enter karein (e.g. nova-apparel).");
+    if (!slugPart || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slugPart)) {
+        throw new Error("Please enter a valid Shopify store domain (e.g. nova-apparel).");
     }
 
-    if (USE_MOCK_SHOPIFY) {
-        await shopifyDelay(1000);
+    const data = await requestShopifyApi(
+        "/auth-url",
+        {
+            method: "POST",
+            body: JSON.stringify({ shop: shopDomain, workspaceId }),
+        },
+        accessToken,
+        "Unable to initiate Shopify authorization."
+    );
 
-        const connectedStore = {
-            _id: `store_${Date.now()}`,
-            workspaceId,
-            shopDomain,
-            isActive: true,
-            connectedAt: new Date().toISOString(),
-        };
-
-        localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(connectedStore));
-        return {
-            mode: "mock",
-            message: "Shopify store connected successfully",
-            store: connectedStore,
-        };
+    if (!data?.installUrl) {
+        throw new Error("Shopify authorization URL could not be generated.");
     }
 
-    // Real Backend OAuth Redirect (authShopify controller executes res.redirect(installUrl))
-    const authUrl = `${API_BASE_URL}/auth?shop=${encodeURIComponent(
-        shopDomain
-    )}&workspaceId=${encodeURIComponent(workspaceId)}`;
-
-    window.location.href = authUrl;
-    return { mode: "redirect" };
+    window.location.href = data.installUrl;
+    return { mode: "redirect", installUrl: data.installUrl };
 };
 
-// 2. GET SAVED / ACTIVE STORE FOR WORKSPACE
-export const getConnectedShopifyStore = (workspaceId) => {
-    const saved = localStorage.getItem(MOCK_STORE_KEY);
-    if (!saved) return null;
-    const parsed = JSON.parse(saved);
-    if (workspaceId && parsed.workspaceId && parsed.workspaceId !== workspaceId) {
-        return null;
+// 2. GET ACTIVE SHOPIFY STORE STATUS FROM MONGODB (GET /status)
+export const getShopifyStatusApi = async ({ workspaceId }, accessToken) => {
+    if (!workspaceId) {
+        throw new Error("Workspace ID is required.");
     }
-    return parsed;
+
+    return requestShopifyApi(
+        `/status?workspaceId=${encodeURIComponent(workspaceId)}`,
+        { method: "GET" },
+        accessToken,
+        "Unable to verify Shopify connection status."
+    );
 };
 
-// 3. DISCONNECT STORE (Local state reset for re-connecting)
-export const disconnectShopifyStoreApi = async () => {
-    await shopifyDelay(300);
-    localStorage.removeItem(MOCK_STORE_KEY);
-    return { message: "Shopify store disconnected" };
+// 3. DISCONNECT SHOPIFY STORE (DELETE /disconnect) — Ready for Settings page
+export const disconnectShopifyStoreApi = async ({ workspaceId }, accessToken) => {
+    if (!workspaceId) {
+        throw new Error("Workspace ID is required.");
+    }
+
+    return requestShopifyApi(
+        `/disconnect?workspaceId=${encodeURIComponent(workspaceId)}`,
+        { method: "DELETE" },
+        accessToken,
+        "Failed to disconnect Shopify store."
+    );
 };

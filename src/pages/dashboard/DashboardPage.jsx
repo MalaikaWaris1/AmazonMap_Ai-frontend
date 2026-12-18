@@ -29,7 +29,7 @@ import {
   StepFooter,
 } from "../../components/layout/DashboardLayout.jsx";
 import { apiService } from "../../api/apiService.js";
-import { getConnectedShopifyStore } from "../../api/shopifyService.js";
+import { getShopifyStatusApi } from "../../api/shopifyService.js";
 import { getAmazonStatusApi } from "../../api/amazonService.js";
 import { USE_MOCK_BACKEND } from "../../api/shopifyImportService.js";
 import { AMAZON_LISTINGS_KEY } from "../../api/ruleTransformService.js";
@@ -199,8 +199,11 @@ function AmazonBrandIcon({ height = 18, className = "" }) {
   );
 }
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1"
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 const colors = {
   shopify: "#008060",
@@ -383,7 +386,8 @@ export default function DashboardPage() {
     setConnectedAccounts(null);
     setAccountsError(false);
 
-    const workspaceId = activeWorkspace?._id || "ws_demo_active";
+    const realWorkspaceId = activeWorkspace?._id || null;
+    const workspaceId = realWorkspaceId || "ws_demo_active";
 
     // 1. Aggregate live metrics across all pipeline modules
     const loadPipelineAnalytics = async () => {
@@ -807,43 +811,47 @@ export default function DashboardPage() {
       }
     };
 
-    // 2. Load real connected Shopify & Amazon accounts independently
+    // 2. Load real connected Shopify & Amazon accounts independently from backend
     const loadWorkspaceConnections = async () => {
       try {
         const liveAccounts = [];
         let hasShopify = false;
         let hasAmazon = false;
 
-        if (workspaceId) {
-          const localShopify = getConnectedShopifyStore(workspaceId);
-          if (localShopify?.isActive) {
+        if (realWorkspaceId) {
+          const [shopifyResult, amazonResult] = await Promise.allSettled([
+            getShopifyStatusApi({ workspaceId: realWorkspaceId }, accessToken),
+            getAmazonStatusApi({ workspaceId: realWorkspaceId }, accessToken),
+          ]);
+
+          if (
+            shopifyResult.status === "fulfilled" &&
+            shopifyResult.value?.connected &&
+            shopifyResult.value?.store
+          ) {
             hasShopify = true;
             liveAccounts.push({
               name: "Shopify",
               apiLabel: "Admin GraphQL API",
-              detail: localShopify.shopDomain,
+              detail: shopifyResult.value.store.shopDomain,
               connected: true,
             });
           }
 
-          try {
-            const amzStatus = await getAmazonStatusApi(
-              { workspaceId },
-              accessToken
-            );
-            if (amzStatus?.connected) {
-              hasAmazon = true;
-              liveAccounts.push({
-                name: "Amazon SP-API",
-                apiLabel: "Selling Partner API (SP-API)",
-                detail: `${amzStatus.nickname || "Sandbox Store"} · ${
-                  amzStatus.marketplaceId
-                }`,
-                connected: true,
-              });
-            }
-          } catch {
-            // Check settings API below for any missing channel
+          if (
+            amazonResult.status === "fulfilled" &&
+            amazonResult.value?.connected
+          ) {
+            const amzStatus = amazonResult.value;
+            hasAmazon = true;
+            liveAccounts.push({
+              name: "Amazon SP-API",
+              apiLabel: "Selling Partner API (SP-API)",
+              detail: `${amzStatus.nickname || "Sandbox Store"} · ${
+                amzStatus.marketplaceId
+              }`,
+              connected: true,
+            });
           }
         }
 

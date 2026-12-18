@@ -1,6 +1,7 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import {
+    getMyWorkspacesApi,
     createWorkspaceApi,
     inviteMemberApi,
     joinWorkspaceApi,
@@ -8,29 +9,147 @@ import {
 
 const WorkspaceContext = createContext(null);
 
-// WorkspaceProvider component that manages workspace state and provides context to child components
+const ACTIVE_WORKSPACE_KEY = "amazonmap_active_workspace";
+const INVITE_LINK_KEY = "amazonmap_invite_link";
+
+// Read last-selected workspace ID from localStorage strictly as a UI preference hint
+const readSavedActiveWorkspaceId = () => {
+    try {
+        const raw = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
+        if (!raw) return "";
+        const parsed = JSON.parse(raw);
+        return String(parsed?._id || "");
+    } catch {
+        localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+        return "";
+    }
+};
+
 export const WorkspaceProvider = ({ children }) => {
-    const { accessToken } = useAuth();
+    const { user, accessToken, isAuthenticated } = useAuth();
+    const currentUserId = String(user?._id || user?.id || "").trim();
 
-    const [activeWorkspace, setActiveWorkspace] = useState(() => {
-        const saved = localStorage.getItem("amazonmap_active_workspace");
-        return saved ? JSON.parse(saved) : null;
-    });
-
-    const [inviteLink, setInviteLink] = useState(() => {
-        return localStorage.getItem("amazonmap_invite_link") || "";
-    });
-
+    const [workspaces, setWorkspaces] = useState([]);
+    const [activeWorkspace, setActiveWorkspaceState] = useState(null);
+    const [inviteLink, setInviteLink] = useState("");
     const [wsLoading, setWsLoading] = useState(false);
+    const [wsError, setWsError] = useState("");
+    const [loadedForUserId, setLoadedForUserId] = useState("");
 
-    const createWorkspace = async ({ name, slug }) => {
+    const persistActiveSelection = useCallback((workspace) => {
+        if (workspace?._id) {
+            const link = workspace.inviteLink || "";
+            setActiveWorkspaceState(workspace);
+            setInviteLink(link);
+            localStorage.setItem(ACTIVE_WORKSPACE_KEY, JSON.stringify(workspace));
+            if (link) {
+                localStorage.setItem(INVITE_LINK_KEY, link);
+            } else {
+                localStorage.removeItem(INVITE_LINK_KEY);
+            }
+        } else {
+            setActiveWorkspaceState(null);
+            setInviteLink("");
+            localStorage.removeItem(ACTIVE_WORKSPACE_KEY);
+            localStorage.removeItem(INVITE_LINK_KEY);
+        }
+    }, []);
+
+    // Fetch all workspaces belonging to the current user from MongoDB
+    const refreshWorkspaces = useCallback(async () => {
+        if (!isAuthenticated || !accessToken || !currentUserId) {
+            setWorkspaces([]);
+            persistActiveSelection(null);
+            setWsError("");
+            setLoadedForUserId("");
+            return [];
+        }
+
         setWsLoading(true);
+        setWsError("");
         try {
-            const response = await createWorkspaceApi({ name, slug }, accessToken);
-            setActiveWorkspace(response.workspace);
-            setInviteLink(response.inviteLink || "");
-            localStorage.setItem("amazonmap_active_workspace", JSON.stringify(response.workspace));
-            localStorage.setItem("amazonmap_invite_link", response.inviteLink || "");
+            const response = await getMyWorkspacesApi(accessToken);
+            const list = Array.isArray(response?.workspaces) ? response.workspaces : [];
+            setWorkspaces(list);
+
+            // Restore previously selected workspace only if it still exists for this user
+            const savedId = readSavedActiveWorkspaceId();
+            const matched = list.find((ws) => String(ws._id) === savedId);
+            persistActiveSelection(matched || list[0] || null);
+
+            return list;
+        } catch (err) {
+            // Keep saved localStorage preference intact on temporary network/server errors
+            setWorkspaces([]);
+            setActiveWorkspaceState(null);
+            setInviteLink("");
+            setWsError(err.message || "Failed to load workspaces.");
+            return [];
+        } finally {
+            setLoadedForUserId(currentUserId);
+            setWsLoading(false);
+        }
+    }, [accessToken, currentUserId, isAuthenticated, persistActiveSelection]);
+
+    // Sync workspace state automatically on login, account switch, refresh, and logout
+    useEffect(() => {
+        if (!isAuthenticated || !accessToken || !currentUserId) {
+            setWorkspaces([]);
+            persistActiveSelection(null);
+            setWsError("");
+            setLoadedForUserId("");
+            setWsLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+        setWsLoading(true);
+        setWsError("");
+
+        getMyWorkspacesApi(accessToken)
+            .then((response) => {
+                if (cancelled) return;
+                const list = Array.isArray(response?.workspaces) ? response.workspaces : [];
+                setWorkspaces(list);
+
+                const savedId = readSavedActiveWorkspaceId();
+                const matched = list.find((ws) => String(ws._id) === savedId);
+                persistActiveSelection(matched || list[0] || null);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                // Keep saved localStorage preference intact on temporary network/server errors
+                setWorkspaces([]);
+                setActiveWorkspaceState(null);
+                setInviteLink("");
+                setWsError(err.message || "Failed to load workspaces.");
+            })
+            .finally(() => {
+                if (cancelled) return;
+                setLoadedForUserId(currentUserId);
+                setWsLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [accessToken, currentUserId, isAuthenticated, persistActiveSelection]);
+
+    const createWorkspace = async ({ name }) => {
+        setWsLoading(true);
+        setWsError("");
+        try {
+            const response = await createWorkspaceApi({ name }, accessToken);
+            const created = {
+                ...response.workspace,
+                inviteLink: response.inviteLink || response.workspace?.inviteLink || "",
+            };
+
+            setWorkspaces((prev) => [
+                created,
+                ...prev.filter((ws) => String(ws._id) !== String(created._id)),
+            ]);
+            persistActiveSelection(created);
             return response;
         } finally {
             setWsLoading(false);
@@ -51,24 +170,37 @@ export const WorkspaceProvider = ({ children }) => {
 
     const joinWorkspace = async ({ slug, token }) => {
         setWsLoading(true);
+        setWsError("");
         try {
             const response = await joinWorkspaceApi({ slug, token }, accessToken);
-            setActiveWorkspace(response.workspace);
-            localStorage.setItem("amazonmap_active_workspace", JSON.stringify(response.workspace));
+            const joined = response.workspace;
+            setWorkspaces((prev) => {
+                const exists = prev.some((ws) => String(ws._id) === String(joined._id));
+                return exists
+                    ? prev.map((ws) => (String(ws._id) === String(joined._id) ? joined : ws))
+                    : [joined, ...prev];
+            });
+            persistActiveSelection(joined);
             return response;
         } finally {
             setWsLoading(false);
         }
     };
 
-    // Provide the workspace context to child components
+    // Prevent onboarding/dashboard from reading stale state while switching accounts
+    const isSyncingUser =
+        isAuthenticated && Boolean(currentUserId) && loadedForUserId !== currentUserId;
+
     return (
         <WorkspaceContext.Provider
             value={{
+                workspaces,
                 activeWorkspace,
-                setActiveWorkspace,
+                setActiveWorkspace: persistActiveSelection,
                 inviteLink,
-                wsLoading,
+                wsLoading: wsLoading || isSyncingUser,
+                wsError,
+                refreshWorkspaces,
                 createWorkspace,
                 inviteMember,
                 joinWorkspace,
@@ -78,7 +210,7 @@ export const WorkspaceProvider = ({ children }) => {
         </WorkspaceContext.Provider>
     );
 };
-// Custom hook to access the WorkspaceContext
+
 export const useWorkspace = () => {
     const context = useContext(WorkspaceContext);
     if (!context) {

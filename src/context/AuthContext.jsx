@@ -10,35 +10,66 @@ import {
 
 const AuthContext = createContext(null);
 
-// AuthProvider component that manages authentication state and provides context to child components
-export const AuthProvider = ({ children }) => {
-    const [user, setUser] = useState(() => {
+const WORKSPACE_STORAGE_KEYS = [
+    "amazonmap_active_workspace",
+    "amazonmap_invite_link",
+    "amazonmap_shopify_store",
+    "amazonmap_amazon_store",
+];
+
+// Clear cached workspace and store connections so a new account never inherits stale data
+const clearWorkspaceCache = () => {
+    WORKSPACE_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+};
+
+// Safely parse saved user JSON from localStorage
+const readStoredUser = () => {
+    try {
         const savedUser = localStorage.getItem("amazonmap_user");
         return savedUser ? JSON.parse(savedUser) : null;
-    });
+    } catch {
+        localStorage.removeItem("amazonmap_user");
+        return null;
+    }
+};
 
-    const [accessToken, setAccessToken] = useState(() => {
-        return localStorage.getItem("amazonmap_accessToken") || null;
-    });
-
+// AuthProvider manages authentication state and API actions across the seller app
+export const AuthProvider = ({ children }) => {
+    const [user, setUser] = useState(readStoredUser);
+    const [accessToken, setAccessToken] = useState(
+        () => localStorage.getItem("amazonmap_accessToken") || null
+    );
     const [loading, setLoading] = useState(false);
     const [statusBanner, setStatusBanner] = useState(null); // { type: "success" | "error", text: string }
 
     const saveSession = (userData, token) => {
+        const previousUserId = String(user?._id || user?.id || "").trim();
+        const nextUserId = String(userData?._id || userData?.id || "").trim();
+
+        // Reset cached workspace/store data when logging in fresh or switching accounts
+        if (!previousUserId || !nextUserId || previousUserId !== nextUserId) {
+            clearWorkspaceCache();
+        }
+
         setUser(userData);
         setAccessToken(token);
         localStorage.setItem("amazonmap_user", JSON.stringify(userData));
         localStorage.setItem("amazonmap_accessToken", token);
     };
 
-    const register = async ({ fullName, email, password }) => {
+    const register = async ({ fullName, email, password, confirmPassword }) => {
         setLoading(true);
         setStatusBanner(null);
         try {
-            const response = await registerUserApi({ fullName, email, password });
+            const response = await registerUserApi({
+                fullName,
+                email,
+                password,
+                confirmPassword,
+            });
             setStatusBanner({
                 type: "success",
-                text: "Account created successfully! Please log in.",
+                text: response.message || "Account created successfully! Please log in.",
             });
             return response;
         } finally {
@@ -51,6 +82,9 @@ export const AuthProvider = ({ children }) => {
         setStatusBanner(null);
         try {
             const response = await loginUserApi({ email, password });
+            if (!response?.user || !response?.accessToken) {
+                throw new Error("Invalid server response during login.");
+            }
             saveSession(response.user, response.accessToken);
             return response;
         } finally {
@@ -63,6 +97,9 @@ export const AuthProvider = ({ children }) => {
         setStatusBanner(null);
         try {
             const response = await googleLoginApi(googleToken);
+            if (!response?.user || !response?.accessToken) {
+                throw new Error("Invalid server response during Google login.");
+            }
             saveSession(response.user, response.accessToken);
             return response;
         } finally {
@@ -77,7 +114,7 @@ export const AuthProvider = ({ children }) => {
             const response = await forgotPasswordApi({ email });
             setStatusBanner({
                 type: "success",
-                text: response.message || "Password reset link sent to email.",
+                text: response.message || "Password reset link sent to your email.",
             });
             return response;
         } finally {
@@ -92,7 +129,7 @@ export const AuthProvider = ({ children }) => {
             const response = await resetPasswordApi({ token, newPassword });
             setStatusBanner({
                 type: "success",
-                text: response.message || "Password reset successfully. You can now login.",
+                text: response.message || "Password reset successfully. You can now log in.",
             });
             return response;
         } finally {
@@ -105,12 +142,13 @@ export const AuthProvider = ({ children }) => {
         try {
             await logoutUserApi(accessToken);
         } catch {
-            // Even if network fails, clear local session
+            // Clear local session even if the server request fails
         } finally {
             setUser(null);
             setAccessToken(null);
             localStorage.removeItem("amazonmap_user");
             localStorage.removeItem("amazonmap_accessToken");
+            clearWorkspaceCache();
             setStatusBanner({
                 type: "success",
                 text: "You have successfully logged out.",

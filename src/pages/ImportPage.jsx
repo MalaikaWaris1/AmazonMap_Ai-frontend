@@ -13,9 +13,10 @@ import {
   Skeleton,
   StepFooter,
 } from "../components/layout/DashboardLayout.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { useImport } from "../context/ImportContext.jsx";
-import { getConnectedShopifyStore } from "../api/shopifyService.js";
+import { getShopifyStatusApi } from "../api/shopifyService.js";
 import "./importPage.css";
 
 const STAGES = [
@@ -32,6 +33,7 @@ const SCOPES = [
 
 // ImportPage component that handles the Shopify product import process, including selection, filtering, and progress tracking
 export default function ImportPage() {
+  const { accessToken } = useAuth();
   const { activeWorkspace } = useWorkspace();
   const {
     catalogProducts,
@@ -49,9 +51,33 @@ export default function ImportPage() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [progress, setProgress] = useState(0);
   const [justImportedIds, setJustImportedIds] = useState(new Set());
+  const [connectedStore, setConnectedStore] = useState(undefined);
   const timerRef = useRef(null);
 
-  const connectedStore = getConnectedShopifyStore(activeWorkspace?._id);
+  // Load real connected Shopify store status for active workspace
+  useEffect(() => {
+    const workspaceId = activeWorkspace?._id;
+    if (!workspaceId) {
+      setConnectedStore(null);
+      return;
+    }
+
+    let cancelled = false;
+    setConnectedStore(undefined);
+
+    getShopifyStatusApi({ workspaceId }, accessToken)
+      .then((res) => {
+        if (cancelled) return;
+        setConnectedStore(res?.connected && res?.store ? res.store : null);
+      })
+      .catch(() => {
+        if (!cancelled) setConnectedStore(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkspace, accessToken]);
 
   // Initial fetch on mount or workspace switch
   useEffect(() => {
@@ -149,7 +175,6 @@ export default function ImportPage() {
     warnings: 0,
   };
 
-  // Render the ImportPage component with connection info, import scope selection, product table, and progress tracking
   return (
     <AppShell
       title="Shopify Product Import"
@@ -165,11 +190,27 @@ export default function ImportPage() {
             <div className="imp-conn-text">
               <div className="imp-row">
                 <strong>
-                  {connectedStore?.shopDomain || "northwind-supply.myshopify.com"}
+                  {connectedStore === undefined
+                    ? "Checking Shopify store..."
+                    : connectedStore?.shopDomain || "No Shopify store connected"}
                 </strong>
-                <span className="pill pill-success">
-                  <CheckCircle2 size={12} /> Connected
-                </span>
+                {connectedStore !== undefined && (
+                  <span
+                    className={`pill ${
+                      connectedStore ? "pill-success" : "pill-warning"
+                    }`}
+                  >
+                    {connectedStore ? (
+                      <>
+                        <CheckCircle2 size={12} /> Connected
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle size={12} /> Not connected
+                      </>
+                    )}
+                  </span>
+                )}
               </div>
               <p className="muted">
                 Workspace: {activeWorkspace?.name || "My Shopify Store"} · Admin GraphQL + REST API
@@ -407,7 +448,6 @@ export default function ImportPage() {
           )}
         </div>
 
-        {/* Saved Catalog Summary Card */}
         {/* Saved Catalog Summary Card */}
         {importedProducts.length > 0 && (() => {
           const displayedProducts =
